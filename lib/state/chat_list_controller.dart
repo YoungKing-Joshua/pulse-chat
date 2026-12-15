@@ -28,10 +28,16 @@ class ChatListController extends ChangeNotifier with WidgetsBindingObserver {
   List<ChatSummary> get visible => query.trim().isEmpty
       ? chats
       : chats
-          .where((c) =>
-              c.otherName.toLowerCase().contains(query.trim().toLowerCase()) ||
-              (c.lastBody ?? '').toLowerCase().contains(query.trim().toLowerCase()))
-          .toList();
+            .where(
+              (c) =>
+                  c.otherName.toLowerCase().contains(
+                    query.trim().toLowerCase(),
+                  ) ||
+                  (c.lastBody ?? '').toLowerCase().contains(
+                    query.trim().toLowerCase(),
+                  ),
+            )
+            .toList();
 
   void setQuery(String q) {
     query = q;
@@ -54,11 +60,11 @@ class ChatListController extends ChangeNotifier with WidgetsBindingObserver {
           callback: (_) => _scheduleRefresh(),
         )
         .subscribe((status, _) {
-      // Fires on first connect and on every reconnect → catches up missed messages.
-      if (status == RealtimeSubscribeStatus.subscribed) {
-        _scheduleRefresh(markDelivered: true);
-      }
-    });
+          // Fires on first connect and on every reconnect → catches up missed messages.
+          if (status == RealtimeSubscribeStatus.subscribed) {
+            _scheduleRefresh(markDelivered: true);
+          }
+        });
   }
 
   void _scheduleRefresh({bool markDelivered = false}) {
@@ -86,7 +92,8 @@ class ChatListController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _scheduleRefresh(markDelivered: true);
+    if (state == AppLifecycleState.resumed)
+      _scheduleRefresh(markDelivered: true);
   }
 
   @override

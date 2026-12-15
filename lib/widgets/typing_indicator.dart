@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
@@ -9,9 +9,12 @@ class TypingIndicator extends StatefulWidget {
   State<TypingIndicator> createState() => _TypingIndicatorState();
 }
 
-class _TypingIndicatorState extends State<TypingIndicator> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1000))..repeat();
+class _TypingIndicatorState extends State<TypingIndicator>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1000),
+  )..repeat();
 
   @override
   void dispose() {
@@ -26,23 +29,31 @@ class _TypingIndicatorState extends State<TypingIndicator> with SingleTickerProv
       alignment: Alignment.centerLeft,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(color: c.receivedBubble, borderRadius: BorderRadius.circular(20)),
+        decoration: BoxDecoration(
+          color: c.receivedBubble,
+          borderRadius: BorderRadius.circular(20),
+        ),
         child: AnimatedBuilder(
           animation: _c,
-          builder: (_, __) => Row(mainAxisSize: MainAxisSize.min, children: [
-            for (var i = 0; i < 3; i++)
-              Container(
-                margin: EdgeInsets.only(right: i < 2 ? 4 : 0),
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: c.muted.withValues(
-                    alpha: 0.4 + 0.6 * (1 - ((_c.value * 3 - i) % 3).clamp(0.0, 1.0)),
+          builder: (_, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < 3; i++)
+                Container(
+                  margin: EdgeInsets.only(right: i < 2 ? 4 : 0),
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: c.muted.withValues(
+                      alpha:
+                          0.4 +
+                          0.6 * (1 - ((_c.value * 3 - i) % 3).clamp(0.0, 1.0)),
+                    ),
                   ),
                 ),
-              ),
-          ]),
+            ],
+          ),
         ),
       ),
     );

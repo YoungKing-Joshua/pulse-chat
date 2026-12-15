@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Extra colours that don't map cleanly onto Material's ColorScheme.
@@ -60,20 +60,20 @@ extension PulseTheme on BuildContext {
 
 class AppTheme {
   static ThemeData get light => _build(
-        brightness: Brightness.light,
-        bg: const Color(0xFFFFFFFF),
-        surface: const Color(0xFFF3F4F6),
-        text: const Color(0xFF111827),
-        colors: PulseColors.light,
-      );
+    brightness: Brightness.light,
+    bg: const Color(0xFFFFFFFF),
+    surface: const Color(0xFFF3F4F6),
+    text: const Color(0xFF111827),
+    colors: PulseColors.light,
+  );
 
   static ThemeData get dark => _build(
-        brightness: Brightness.dark,
-        bg: const Color(0xFF0F1115),
-        surface: const Color(0xFF1A1D24),
-        text: const Color(0xFFF3F4F6),
-        colors: PulseColors.dark,
-      );
+    brightness: Brightness.dark,
+    bg: const Color(0xFF0F1115),
+    surface: const Color(0xFF1A1D24),
+    text: const Color(0xFFF3F4F6),
+    colors: PulseColors.dark,
+  );
 
   static ThemeData _build({
     required Brightness brightness,
@@ -83,24 +83,25 @@ class AppTheme {
     required PulseColors colors,
   }) {
     final base = ThemeData(brightness: brightness, useMaterial3: true);
-    final textTheme =
-        GoogleFonts.interTextTheme(base.textTheme).apply(bodyColor: text, displayColor: text);
+    final textTheme = GoogleFonts.interTextTheme(base.textTheme)
+        .apply(bodyColor: text, displayColor: text);
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(24),
       borderSide: BorderSide.none,
     );
     return base.copyWith(
       scaffoldBackgroundColor: bg,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: colors.accent,
-        brightness: brightness,
-      ).copyWith(
-        primary: colors.accent,
-        onPrimary: Colors.white,
-        surface: bg,
-        onSurface: text,
-        surfaceContainerHighest: surface,
-      ),
+      colorScheme:
+          ColorScheme.fromSeed(
+            seedColor: colors.accent,
+            brightness: brightness,
+          ).copyWith(
+            primary: colors.accent,
+            onPrimary: Colors.white,
+            surface: bg,
+            onSurface: text,
+            surfaceContainerHighest: surface,
+          ),
       textTheme: textTheme,
       extensions: [colors],
       dividerColor: surface,
@@ -109,7 +110,9 @@ class AppTheme {
         foregroundColor: text,
         elevation: 0,
         scrolledUnderElevation: 0,
-        titleTextStyle: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+        titleTextStyle: textTheme.titleLarge?.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -119,7 +122,10 @@ class AppTheme {
         focusedBorder: border.copyWith(
           borderSide: BorderSide(color: colors.accent, width: 1.5),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 14,
+        ),
         hintStyle: TextStyle(color: colors.muted),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -127,7 +133,9 @@ class AppTheme {
           backgroundColor: colors.accent,
           foregroundColor: Colors.white,
           minimumSize: const Size.fromHeight(52),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
       ),
@@ -136,7 +144,9 @@ class AppTheme {
           foregroundColor: text,
           minimumSize: const Size.fromHeight(52),
           side: BorderSide(color: surface, width: 1.5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
         ),
       ),
@@ -144,16 +154,26 @@ class AppTheme {
         backgroundColor: bg,
         surfaceTintColor: Colors.transparent,
         indicatorColor: colors.accent.withValues(alpha: 0.14),
-        iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
-              color: s.contains(WidgetState.selected) ? colors.accent : colors.muted,
-            )),
-        labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: s.contains(WidgetState.selected) ? colors.accent : colors.muted,
-            )),
+        iconTheme: WidgetStateProperty.resolveWith(
+          (s) => IconThemeData(
+            color: s.contains(WidgetState.selected)
+                ? colors.accent
+                : colors.muted,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (s) => TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: s.contains(WidgetState.selected)
+                ? colors.accent
+                : colors.muted,
+          ),
+        ),
       ),
-      snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+      ),
     );
   }
 }

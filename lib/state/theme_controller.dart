@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Holds the light/dark choice and remembers it between launches.
@@ -13,7 +13,8 @@ class ThemeController extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_key);
     return ThemeController._(
-      ThemeMode.values.where((m) => m.name == saved).firstOrNull ?? ThemeMode.system,
+      ThemeMode.values.where((m) => m.name == saved).firstOrNull ??
+          ThemeMode.system,
     );
   }
 

@@ -1,12 +1,17 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
 String initialsOf(String name) {
-  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  final parts = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((p) => p.isNotEmpty)
+      .toList();
   if (parts.isEmpty) return '?';
   if (parts.length == 1) return parts.first.characters.first.toUpperCase();
-  return (parts.first.characters.first + parts.last.characters.first).toUpperCase();
+  return (parts.first.characters.first + parts.last.characters.first)
+      .toUpperCase();
 }
 
 class Avatar extends StatelessWidget {
@@ -26,28 +31,40 @@ class Avatar extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: Stack(clipBehavior: Clip.none, children: [
-        CircleAvatar(
-          radius: size / 2,
-          backgroundColor: bg,
-          child: Text(initialsOf(name),
-              style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: size * 0.34)),
-        ),
-        if (online != null)
-          Positioned(
-            right: -1,
-            bottom: -1,
-            child: Container(
-              width: size * 0.28,
-              height: size * 0.28,
-              decoration: BoxDecoration(
-                color: online! ? context.pulse.online : context.pulse.muted,
-                shape: BoxShape.circle,
-                border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          CircleAvatar(
+            radius: size / 2,
+            backgroundColor: bg,
+            child: Text(
+              initialsOf(name),
+              style: TextStyle(
+                color: fg,
+                fontWeight: FontWeight.w700,
+                fontSize: size * 0.34,
               ),
             ),
           ),
-      ]),
+          if (online != null)
+            Positioned(
+              right: -1,
+              bottom: -1,
+              child: Container(
+                width: size * 0.28,
+                height: size * 0.28,
+                decoration: BoxDecoration(
+                  color: online! ? context.pulse.online : context.pulse.muted,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    width: 2,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

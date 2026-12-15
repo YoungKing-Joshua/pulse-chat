@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 import '../models/models.dart';
@@ -40,7 +40,9 @@ class MessageBubble extends StatelessWidget {
         child: GestureDetector(
           onTap: failed ? onRetry : null,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.78,
+            ),
             child: Container(
               padding: const EdgeInsets.fromLTRB(14, 9, 12, 7),
               decoration: BoxDecoration(color: bg, borderRadius: radius),
@@ -50,20 +52,32 @@ class MessageBubble extends StatelessWidget {
                 children: [
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(message.body,
-                        style: TextStyle(color: fg, fontSize: 15.5, height: 1.3)),
+                    child: Text(
+                      message.body,
+                      style: TextStyle(color: fg, fontSize: 15.5, height: 1.3),
+                    ),
                   ),
                   const SizedBox(height: 3),
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(
-                      failed ? 'Not sent · tap to retry' : DateFormat.jm().format(message.createdAt),
-                      style: TextStyle(
-                        color: failed ? Colors.redAccent.shade100 : fg.withValues(alpha: 0.65),
-                        fontSize: 11,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        failed
+                            ? 'Not sent · tap to retry'
+                            : DateFormat.jm().format(message.createdAt),
+                        style: TextStyle(
+                          color: failed
+                              ? Colors.redAccent.shade100
+                              : fg.withValues(alpha: 0.65),
+                          fontSize: 11,
+                        ),
                       ),
-                    ),
-                    if (mine && !failed) ...[const SizedBox(width: 4), _Ticks(message.status)],
-                  ]),
+                      if (mine && !failed) ...[
+                        const SizedBox(width: 4),
+                        _Ticks(message.status),
+                      ],
+                    ],
+                  ),
                 ],
               ),
             ),

@@ -7,10 +7,10 @@ class Profile {
   final bool isGuest;
 
   factory Profile.fromMap(Map<String, dynamic> m) => Profile(
-        id: m['id'] as String,
-        name: m['display_name'] as String,
-        isGuest: m['is_guest'] as bool? ?? false,
-      );
+    id: m['id'] as String,
+    name: m['display_name'] as String,
+    isGuest: m['is_guest'] as bool? ?? false,
+  );
 }
 
 /// One row of the chat list (from the `my_chats()` function).
@@ -36,15 +36,15 @@ class ChatSummary {
   final int unread;
 
   factory ChatSummary.fromMap(Map<String, dynamic> m) => ChatSummary(
-        conversationId: m['conversation_id'] as String,
-        otherId: m['other_id'] as String,
-        otherName: m['other_name'] as String,
-        otherIsGuest: m['other_is_guest'] as bool? ?? false,
-        lastBody: m['last_body'] as String?,
-        lastAt: DateTime.parse(m['last_at'] as String).toLocal(),
-        lastSender: m['last_sender'] as String?,
-        unread: (m['unread'] as num?)?.toInt() ?? 0,
-      );
+    conversationId: m['conversation_id'] as String,
+    otherId: m['other_id'] as String,
+    otherName: m['other_name'] as String,
+    otherIsGuest: m['other_is_guest'] as bool? ?? false,
+    lastBody: m['last_body'] as String?,
+    lastAt: DateTime.parse(m['last_at'] as String).toLocal(),
+    lastSender: m['last_sender'] as String?,
+    unread: (m['unread'] as num?)?.toInt() ?? 0,
+  );
 }
 
 class Message {
@@ -65,19 +65,19 @@ class Message {
   final ReceiptStatus status;
 
   Message copyWith({ReceiptStatus? status}) => Message(
-        id: id,
-        conversationId: conversationId,
-        senderId: senderId,
-        body: body,
-        createdAt: createdAt,
-        status: status ?? this.status,
-      );
+    id: id,
+    conversationId: conversationId,
+    senderId: senderId,
+    body: body,
+    createdAt: createdAt,
+    status: status ?? this.status,
+  );
 
   factory Message.fromMap(Map<String, dynamic> m) => Message(
-        id: m['id'] as String,
-        conversationId: m['conversation_id'] as String,
-        senderId: m['sender_id'] as String,
-        body: m['body'] as String,
-        createdAt: DateTime.parse(m['created_at'] as String).toLocal(),
-      );
+    id: m['id'] as String,
+    conversationId: m['conversation_id'] as String,
+    senderId: m['sender_id'] as String,
+    body: m['body'] as String,
+    createdAt: DateTime.parse(m['created_at'] as String).toLocal(),
+  );
 }

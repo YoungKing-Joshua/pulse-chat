@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_scope.dart';
@@ -22,11 +22,13 @@ Future<void> main() async {
 
   await Supabase.initialize(url: Env.supabaseUrl, anonKey: Env.supabaseAnonKey);
   final client = Supabase.instance.client;
-  runApp(PulseApp(
-    theme: theme,
-    auth: AuthController(client.auth),
-    service: ChatService(client),
-  ));
+  runApp(
+    PulseApp(
+      theme: theme,
+      auth: AuthController(client.auth),
+      service: ChatService(client),
+    ),
+  );
 }
 
 class PulseApp extends StatelessWidget {
@@ -55,7 +57,12 @@ class PulseApp extends StatelessWidget {
           home: home,
         );
         if (auth == null) return app;
-        return AppScope(theme: theme, auth: auth!, service: service!, child: app);
+        return AppScope(
+          theme: theme,
+          auth: auth!,
+          service: service!,
+          child: app,
+        );
       },
     );
   }

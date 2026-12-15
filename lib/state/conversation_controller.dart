@@ -8,7 +8,8 @@ import '../models/models.dart';
 import '../services/chat_service.dart';
 
 /// One open conversation: messages, receipts, typing and presence.
-class ConversationController extends ChangeNotifier with WidgetsBindingObserver {
+class ConversationController extends ChangeNotifier
+    with WidgetsBindingObserver {
   ConversationController(this._service, this.conversationId, this.other) {
     WidgetsBinding.instance.addObserver(this);
     _connect();
@@ -57,30 +58,34 @@ class ConversationController extends ChangeNotifier with WidgetsBindingObserver 
             if (r.isEmpty || r['user_id'] != other.id) return;
             _applyReceipt(
               r['message_id'] as String,
-              r['status'] == 'read' ? ReceiptStatus.read : ReceiptStatus.delivered,
+              r['status'] == 'read'
+                  ? ReceiptStatus.read
+                  : ReceiptStatus.delivered,
             );
           },
         )
         .subscribe((status, _) {
-      // Every (re)connect: pull anything we missed while offline.
-      if (status == RealtimeSubscribeStatus.subscribed) _sync();
-    });
+          // Every (re)connect: pull anything we missed while offline.
+          if (status == RealtimeSubscribeStatus.subscribed) _sync();
+        });
 
-    _live = _service.client.channel(
-      'conv-live-$conversationId',
-      opts: RealtimeChannelConfig(key: _me),
-    )
-      ..onBroadcast(event: 'typing', callback: _onTyping)
-      ..onPresenceSync((_) => _updatePresence())
-      ..subscribe((status, _) {
-        if (status == RealtimeSubscribeStatus.subscribed) {
-          _live?.track({'at': DateTime.now().toIso8601String()});
-        }
-      });
+    _live =
+        _service.client.channel(
+            'conv-live-$conversationId',
+            opts: RealtimeChannelConfig(key: _me),
+          )
+          ..onBroadcast(event: 'typing', callback: _onTyping)
+          ..onPresenceSync((_) => _updatePresence())
+          ..subscribe((status, _) {
+            if (status == RealtimeSubscribeStatus.subscribed) {
+              _live?.track({'at': DateTime.now().toIso8601String()});
+            }
+          });
   }
 
   void _updatePresence() {
-    final online = _live?.presenceState().any((s) => s.key == other.id) ?? false;
+    final online =
+        _live?.presenceState().any((s) => s.key == other.id) ?? false;
     if (online != otherOnline) {
       otherOnline = online;
       if (!online) otherTyping = false;
@@ -90,7 +95,8 @@ class ConversationController extends ChangeNotifier with WidgetsBindingObserver 
 
   void _onTyping(Map<String, dynamic> payload) {
     final inner = payload['payload'];
-    final from = (inner is Map ? inner['user_id'] : payload['user_id']) as String?;
+    final from =
+        (inner is Map ? inner['user_id'] : payload['user_id']) as String?;
     if (from != other.id) return;
     otherTyping = true;
     _notify();
@@ -124,14 +130,21 @@ class ConversationController extends ChangeNotifier with WidgetsBindingObserver 
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
       final mine = messages
-          .where((m) => m.senderId == _me && m.status != ReceiptStatus.sending && m.status != ReceiptStatus.failed)
+          .where(
+            (m) =>
+                m.senderId == _me &&
+                m.status != ReceiptStatus.sending &&
+                m.status != ReceiptStatus.failed,
+          )
           .map((m) => m.id)
           .toList();
       final receipts = await _service.fetchReceipts(mine, other.id);
       for (var i = 0; i < messages.length; i++) {
         final m = messages[i];
         if (m.senderId != _me) continue;
-        if (m.status == ReceiptStatus.sending || m.status == ReceiptStatus.failed) continue;
+        if (m.status == ReceiptStatus.sending ||
+            m.status == ReceiptStatus.failed)
+          continue;
         messages[i] = m.copyWith(status: receipts[m.id] ?? ReceiptStatus.sent);
       }
       error = null;
@@ -153,7 +166,9 @@ class ConversationController extends ChangeNotifier with WidgetsBindingObserver 
         messages[i] = messages[i].copyWith(status: ReceiptStatus.sent);
       }
     } else {
-      messages.add(m.senderId == _me ? m.copyWith(status: ReceiptStatus.sent) : m);
+      messages.add(
+        m.senderId == _me ? m.copyWith(status: ReceiptStatus.sent) : m,
+      );
       messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
       if (m.senderId != _me) {
         otherTyping = false;
@@ -189,11 +204,18 @@ class ConversationController extends ChangeNotifier with WidgetsBindingObserver 
   Future<void> _push(Message m) async {
     try {
       await _service.sendMessage(m);
-      _setStatus(m.id, ReceiptStatus.sent, onlyFrom: {ReceiptStatus.sending, ReceiptStatus.failed});
+      _setStatus(
+        m.id,
+        ReceiptStatus.sent,
+        onlyFrom: {ReceiptStatus.sending, ReceiptStatus.failed},
+      );
     } on PostgrestException catch (e) {
       // 23505 = already inserted (retry after a lost response) → treat as sent.
-      _setStatus(m.id, e.code == '23505' ? ReceiptStatus.sent : ReceiptStatus.failed,
-          onlyFrom: {ReceiptStatus.sending, ReceiptStatus.failed});
+      _setStatus(
+        m.id,
+        e.code == '23505' ? ReceiptStatus.sent : ReceiptStatus.failed,
+        onlyFrom: {ReceiptStatus.sending, ReceiptStatus.failed},
+      );
     } catch (_) {
       _setStatus(m.id, ReceiptStatus.failed, onlyFrom: {ReceiptStatus.sending});
     }
@@ -207,12 +229,17 @@ class ConversationController extends ChangeNotifier with WidgetsBindingObserver 
   }
 
   Future<void> _retryFailed() async {
-    for (final m in messages.where((m) => m.status == ReceiptStatus.failed).toList()) {
+    for (final m
+        in messages.where((m) => m.status == ReceiptStatus.failed).toList()) {
       await retry(m.id);
     }
   }
 
-  void _setStatus(String id, ReceiptStatus s, {required Set<ReceiptStatus> onlyFrom}) {
+  void _setStatus(
+    String id,
+    ReceiptStatus s, {
+    required Set<ReceiptStatus> onlyFrom,
+  }) {
     final i = messages.indexWhere((m) => m.id == id);
     if (i < 0 || !onlyFrom.contains(messages[i].status)) return;
     messages[i] = messages[i].copyWith(status: s);

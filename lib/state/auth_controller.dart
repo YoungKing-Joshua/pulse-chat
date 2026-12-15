@@ -20,10 +20,12 @@ class AuthController extends ChangeNotifier {
 
   Future<void> signInGuest() => _run(() => _auth.signInAnonymously());
 
-  Future<void> signIn(String email, String password) =>
-      _run(() => _auth.signInWithPassword(email: email.trim(), password: password));
+  Future<void> signIn(String email, String password) => _run(
+    () => _auth.signInWithPassword(email: email.trim(), password: password),
+  );
 
-  Future<void> signUp(String name, String email, String password) => _run(() async {
+  Future<void> signUp(String name, String email, String password) =>
+      _run(() async {
         final res = await _auth.signUp(
           email: email.trim(),
           password: password,
@@ -31,7 +33,8 @@ class AuthController extends ChangeNotifier {
         );
         if (res.session == null) {
           throw const AuthException(
-              'Check your inbox to confirm your email, then sign in.');
+            'Check your inbox to confirm your email, then sign in.',
+          );
         }
       });
 
