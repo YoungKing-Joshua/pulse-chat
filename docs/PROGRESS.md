@@ -8,3 +8,4 @@
 | 6 History pagination | done | Pages of 50 via before-cursor on both backends; scroll-near-top loads older, spinner at top, dedup + ordering kept. Controller + widget tests (120-message demo chat). |
 | 8 Pages deploy | done | .github/workflows/pages.yml builds in demo mode and deploys; Pages enabled via gh (build_type=workflow); first run succeeded. Live: https://youngking-joshua.github.io/pulse-chat/ |
 | 7 README | done | Overview, mermaid architecture, setup, demo mode, screenshots (headless Chrome of the demo build), known limits. Also fixed login logo stretching full width (found via screenshot). |
+| Note | fixed | A pagination UI test depended on time of day (a day separator could appear in the first page) and broke CI once; now asserts on Ava's unique oldest message. |
