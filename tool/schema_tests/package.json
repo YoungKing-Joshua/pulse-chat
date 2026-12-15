@@ -1,0 +1,12 @@
+{
+  "name": "pulse-schema-tests",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  },
+  "private": true
+}

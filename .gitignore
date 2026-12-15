@@ -49,3 +49,6 @@ app.*.map.json
 
 # Secrets
 lib/config/env.dart
+
+# Node (schema tests)
+node_modules/
