@@ -55,9 +55,9 @@ void main() {
       final list = ChatListController(b);
       await settle();
       list.setQuery('marcus');
-      expect(list.visible.map((c) => c.otherName), ['Marcus Lee']);
+      expect(list.visible.map((c) => c.title), ['Marcus Lee']);
       list.setQuery('slides');
-      expect(list.visible.map((c) => c.otherName), ['Marcus Lee']);
+      expect(list.visible.map((c) => c.title), ['Marcus Lee']);
       list.setQuery('zzz');
       expect(list.visible, isEmpty);
       list.dispose();

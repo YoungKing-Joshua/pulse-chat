@@ -21,14 +21,15 @@ class LiveHandlers {
   /// A message was inserted (including echoes of our own sends).
   final void Function(Message message) onMessage;
 
-  /// The other member's receipt for one of our messages changed.
-  final void Function(String messageId, ReceiptStatus status) onReceipt;
+  /// Another member's receipt for one of our messages changed.
+  final void Function(String messageId, String userId, ReceiptStatus status)
+  onReceipt;
 
-  /// The other member is typing.
-  final VoidCallback onTyping;
+  /// A member (not us) is typing.
+  final void Function(String userId) onTyping;
 
-  /// The other member went online / offline.
-  final void Function(bool online) onPresence;
+  /// The set of other members currently online changed.
+  final void Function(Set<String> onlineUserIds) onPresence;
 
   /// The realtime connection (re)established → caller should catch up.
   final VoidCallback onConnected;
@@ -49,6 +50,12 @@ abstract class ChatBackend {
   Future<List<Profile>> searchProfiles(String query);
   Future<String> startChat(String otherId);
 
+  /// Creates a group (needs 2+ other members) and returns its conversation id.
+  Future<String> createGroup(String title, List<String> memberIds);
+
+  /// Everyone in the conversation, including us.
+  Future<List<Profile>> fetchMembers(String conversationId);
+
   /// The signed-in user's own profile, and renaming it (1–40 characters).
   Future<Profile> fetchMyProfile();
   Future<void> updateDisplayName(String name);
@@ -61,10 +68,9 @@ abstract class ChatBackend {
     DateTime? before,
   });
 
-  /// Receipts written by [userId] (the other member) for the given messages.
-  Future<Map<String, ReceiptStatus>> fetchReceipts(
+  /// Receipts for the given messages: messageId → (userId → status).
+  Future<Map<String, Map<String, ReceiptStatus>>> fetchReceipts(
     List<String> messageIds,
-    String userId,
   );
 
   Future<void> sendMessage(Message m);
@@ -77,7 +83,6 @@ abstract class ChatBackend {
 
   LiveConversation openConversation(
     String conversationId,
-    String otherId,
     LiveHandlers handlers,
   );
 }

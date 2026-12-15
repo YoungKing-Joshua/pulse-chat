@@ -9,10 +9,49 @@ import '../widgets/demo_badge.dart';
 import '../widgets/time_format.dart';
 import 'conversation_screen.dart';
 import 'new_chat_screen.dart';
+import 'new_group_screen.dart';
 
 class ChatListScreen extends StatelessWidget {
   const ChatListScreen({super.key, required this.controller});
   final ChatListController controller;
+
+  Future<void> _chooseNew(BuildContext context) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              minTileHeight: 56,
+              leading: const Icon(Icons.person_add_alt_1_outlined),
+              title: const Text('New chat'),
+              subtitle: const Text('Message one person'),
+              onTap: () => Navigator.pop(ctx, 'chat'),
+            ),
+            ListTile(
+              minTileHeight: 56,
+              leading: const Icon(Icons.group_add_outlined),
+              title: const Text('New group'),
+              subtitle: const Text('Chat with 2 or more people'),
+              onTap: () => Navigator.pop(ctx, 'group'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted || choice == null) return;
+    await (choice == 'group' ? _newGroup(context) : _newChat(context));
+  }
+
+  Future<void> _newGroup(BuildContext context) async {
+    final created = await Navigator.of(context).push<(String, String)>(
+      MaterialPageRoute(builder: (_) => const NewGroupScreen()),
+    );
+    if (created == null || !context.mounted) return;
+    await _open(context, created.$1, created.$2, isGroup: true);
+  }
 
   Future<void> _newChat(BuildContext context) async {
     final profile = await Navigator.of(
@@ -23,7 +62,7 @@ class ChatListScreen extends StatelessWidget {
     try {
       final id = await service.startChat(profile.id);
       if (!context.mounted) return;
-      await _open(context, id, profile);
+      await _open(context, id, profile.name);
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -36,12 +75,16 @@ class ChatListScreen extends StatelessWidget {
   Future<void> _open(
     BuildContext context,
     String conversationId,
-    Profile other,
-  ) async {
+    String title, {
+    bool isGroup = false,
+  }) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) =>
-            ConversationScreen(conversationId: conversationId, other: other),
+        builder: (_) => ConversationScreen(
+          conversationId: conversationId,
+          title: title,
+          isGroup: isGroup,
+        ),
       ),
     );
     controller.refresh(); // unread badges changed
@@ -73,7 +116,8 @@ class ChatListScreen extends StatelessWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => _newChat(context),
+        tooltip: 'New chat or group',
+        onPressed: () => _chooseNew(context),
         backgroundColor: context.pulse.accent,
         foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -159,11 +203,8 @@ class ChatListScreen extends StatelessWidget {
           onTap: () => _open(
             context,
             items[i].conversationId,
-            Profile(
-              id: items[i].otherId,
-              name: items[i].otherName,
-              isGuest: items[i].otherIsGuest,
-            ),
+            items[i].title,
+            isGroup: items[i].isGroup,
           ),
         ),
       ),
@@ -185,15 +226,20 @@ class _ChatTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.pulse;
     final unread = chat.unread > 0;
+    final who = chat.lastSender == myId
+        ? 'You: '
+        : (chat.isGroup && chat.lastSenderName != null
+              ? '${chat.lastSenderName}: '
+              : '');
     final preview = chat.lastBody == null
         ? 'Say hello 👋'
-        : (chat.lastSender == myId ? 'You: ${chat.lastBody}' : chat.lastBody!);
+        : '$who${chat.lastBody}';
     return Semantics(
       button: true,
       excludeSemantics: true,
       onTap: onTap,
       label:
-          '${chat.otherName}. ${chat.unread > 0 ? '${chat.unread} unread. ' : ''}'
+          '${chat.title}${chat.isGroup ? ', group of ${chat.memberCount}' : ''}. ${chat.unread > 0 ? '${chat.unread} unread. ' : ''}'
           '$preview. ${listTime(chat.lastAt)}',
       child: InkWell(
         onTap: onTap,
@@ -201,7 +247,7 @@ class _ChatTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             children: [
-              Avatar(name: chat.otherName, size: 52),
+              Avatar(name: chat.title, size: 52, group: chat.isGroup),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -211,7 +257,7 @@ class _ChatTile extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            chat.otherName,
+                            chat.title,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,

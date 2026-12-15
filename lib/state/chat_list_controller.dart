@@ -33,7 +33,7 @@ class ChatListController extends ChangeNotifier with WidgetsBindingObserver {
     return chats
         .where(
           (c) =>
-              c.otherName.toLowerCase().contains(q) ||
+              c.title.toLowerCase().contains(q) ||
               (c.lastBody ?? '').toLowerCase().contains(q),
         )
         .toList();

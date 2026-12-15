@@ -41,7 +41,7 @@ void main() {
       final c = ConversationController(
         backend,
         'c-marcus',
-        bot('bot-marcus', 'Marcus Lee'),
+        title: 'Marcus Lee',
       );
       await settle();
       final before = c.messages.length;
@@ -65,7 +65,7 @@ void main() {
         final c = ConversationController(
           backend,
           'c-marcus',
-          bot('bot-marcus', 'Marcus Lee'),
+          title: 'Marcus Lee',
         );
         await settle();
         await c.send('hello');
@@ -85,7 +85,7 @@ void main() {
       final c = ConversationController(
         backend,
         'c-marcus',
-        bot('bot-marcus', 'Marcus Lee'),
+        title: 'Marcus Lee',
       );
       await settle();
 
@@ -113,7 +113,7 @@ void main() {
       final c = ConversationController(
         backend,
         'c-marcus',
-        bot('bot-marcus', 'Marcus Lee'),
+        title: 'Marcus Lee',
       );
       await settle();
       backend.offline = true;
@@ -139,7 +139,7 @@ void main() {
       final c = ConversationController(
         backend,
         'c-marcus',
-        bot('bot-marcus', 'Marcus Lee'),
+        title: 'Marcus Lee',
       );
       await settle();
       expect(c.error, isNotNull);
@@ -157,11 +157,7 @@ void main() {
   group('history pagination', () {
     test('loads pages of older messages until exhausted', () async {
       final backend = DemoChatBackend(botDelayScale: 0);
-      final c = ConversationController(
-        backend,
-        'c-ava',
-        bot('bot-ava', 'Ava Chen'),
-      );
+      final c = ConversationController(backend, 'c-ava', title: 'Ava Chen');
       await settle();
       expect(c.messages.length, ConversationController.pageSize);
       expect(c.hasOlder, isTrue);
@@ -183,7 +179,7 @@ void main() {
       final c = ConversationController(
         backend,
         'c-marcus',
-        bot('bot-marcus', 'Marcus Lee'),
+        title: 'Marcus Lee',
       );
       await settle();
       expect(c.hasOlder, isFalse);

@@ -15,10 +15,17 @@ String initialsOf(String name) {
 }
 
 class Avatar extends StatelessWidget {
-  const Avatar({super.key, required this.name, this.size = 48, this.online});
+  const Avatar({
+    super.key,
+    required this.name,
+    this.size = 48,
+    this.online,
+    this.group = false,
+  });
   final String name;
   final double size;
   final bool? online; // null = no dot
+  final bool group; // group chats show a people icon instead of initials
 
   static const _hues = [239.0, 262.0, 199.0, 160.0, 25.0, 330.0, 45.0];
 
@@ -38,14 +45,16 @@ class Avatar extends StatelessWidget {
             CircleAvatar(
               radius: size / 2,
               backgroundColor: bg,
-              child: Text(
-                initialsOf(name),
-                style: TextStyle(
-                  color: fg,
-                  fontWeight: FontWeight.w700,
-                  fontSize: size * 0.34,
-                ),
-              ),
+              child: group
+                  ? Icon(Icons.group_rounded, color: fg, size: size * 0.5)
+                  : Text(
+                      initialsOf(name),
+                      style: TextStyle(
+                        color: fg,
+                        fontWeight: FontWeight.w700,
+                        fontSize: size * 0.34,
+                      ),
+                    ),
             ),
             if (online != null)
               Positioned(

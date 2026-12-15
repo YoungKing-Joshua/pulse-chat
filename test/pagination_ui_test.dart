@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pulse/app_scope.dart';
-import 'package:pulse/models/models.dart';
 import 'package:pulse/screens/conversation_screen.dart';
 import 'package:pulse/services/demo_backend.dart';
 import 'package:pulse/state/auth_controller.dart';
@@ -24,10 +23,7 @@ void main() {
         backend: backend,
         child: MaterialApp(
           theme: AppTheme.light,
-          home: ConversationScreen(
-            conversationId: 'c-ava',
-            other: Profile(id: 'bot-ava', name: 'Ava Chen', isGuest: false),
-          ),
+          home: ConversationScreen(conversationId: 'c-ava', title: 'Ava Chen'),
         ),
       ),
     );

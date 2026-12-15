@@ -12,12 +12,16 @@ class MessageBubble extends StatelessWidget {
     required this.mine,
     this.groupedWithNext = false,
     this.onRetry,
+    this.senderName,
   });
 
   final Message message;
   final bool mine;
   final bool groupedWithNext;
   final VoidCallback? onRetry;
+
+  /// Shown above received messages in group chats.
+  final String? senderName;
 
   static String statusLabel(ReceiptStatus s) => switch (s) {
     ReceiptStatus.sending => 'sending',
@@ -46,7 +50,7 @@ class MessageBubble extends StatelessWidget {
     return Semantics(
       container: true,
       label:
-          '${mine ? 'You' : 'Them'}: ${message.body}. $time'
+          '${mine ? 'You' : (senderName ?? 'Them')}: ${message.body}. $time'
           '${mine ? ', ${statusLabel(message.status)}' : ''}',
       button: failed,
       onTap: failed ? onRetry : null,
@@ -69,6 +73,21 @@ class MessageBubble extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (senderName != null && !mine)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: Text(
+                            senderName!,
+                            style: TextStyle(
+                              color: c.accentText,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: SelectableText(

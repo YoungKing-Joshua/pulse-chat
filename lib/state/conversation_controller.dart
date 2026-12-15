@@ -6,17 +6,23 @@ import 'package:uuid/uuid.dart';
 import '../models/models.dart';
 import '../services/chat_backend.dart';
 
-/// One open conversation: messages, receipts, typing and presence.
+/// One open conversation (direct or group): messages, receipts, typing and
+/// presence. Receipt ticks on our messages are aggregated over the other
+/// members: "read" once everyone read it, "delivered" once everyone got it.
 class ConversationController extends ChangeNotifier
     with WidgetsBindingObserver {
-  ConversationController(this._backend, this.conversationId, this.other) {
+  ConversationController(
+    this._backend,
+    this.conversationId, {
+    required this.title,
+    this.isGroup = false,
+  }) {
     WidgetsBinding.instance.addObserver(this);
     _live = _backend.openConversation(
       conversationId,
-      other.id,
       LiveHandlers(
         onMessage: _onIncoming,
-        onReceipt: _applyReceipt,
+        onReceipt: _onReceipt,
         onTyping: _onTyping,
         onPresence: _onPresence,
         // Every (re)connect: pull anything we missed while offline.
@@ -30,42 +36,73 @@ class ConversationController extends ChangeNotifier
 
   final ChatBackend _backend;
   final String conversationId;
-  final Profile other;
+  final String title;
+  final bool isGroup;
 
   final List<Message> messages = [];
+
+  /// The other members (not us), by id. Empty until the first sync completes.
+  final Map<String, Profile> members = {};
+  final Set<String> onlineIds = {};
+  final Set<String> typingIds = {};
+
   bool loading = true;
-  bool otherOnline = false;
-  bool otherTyping = false;
   bool loadingOlder = false;
   bool hasOlder = true;
   String? error;
 
   LiveConversation? _live;
-  Timer? _typingOff;
+  final _typingTimers = <String, Timer>{};
+  final _receipts = <String, Map<String, ReceiptStatus>>{};
   DateTime _lastTypingSent = DateTime.fromMillisecondsSinceEpoch(0);
   bool _disposed = false;
   bool _visible = true;
 
   String get _me => _backend.myId;
 
+  bool get otherOnline => onlineIds.isNotEmpty;
+  bool get otherTyping => typingIds.isNotEmpty;
+
+  String nameOf(String userId) => members[userId]?.name ?? 'Someone';
+
+  /// Header subtitle: typing / online state for direct chats, member summary
+  /// for groups.
+  String get statusText {
+    if (typingIds.isNotEmpty) {
+      final names = typingIds.map(nameOf).toList();
+      if (!isGroup) return 'typing…';
+      return names.length == 1
+          ? '${names.first} is typing…'
+          : '${names.join(', ')} are typing…';
+    }
+    if (!isGroup) return otherOnline ? 'Online' : 'Offline';
+    final total = members.length + 1;
+    return onlineIds.isEmpty
+        ? '$total members'
+        : '$total members, ${onlineIds.length} online';
+  }
+
   bool _isPending(Message m) =>
       m.status == ReceiptStatus.sending || m.status == ReceiptStatus.failed;
 
   void _sort() => messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
-  void _onPresence(bool online) {
-    if (online == otherOnline) return;
-    otherOnline = online;
-    if (!online) otherTyping = false;
+  void _onPresence(Set<String> online) {
+    final next = online.where((id) => id != _me).toSet();
+    if (next.length == onlineIds.length && next.containsAll(onlineIds)) return;
+    onlineIds
+      ..clear()
+      ..addAll(next);
+    typingIds.removeWhere((id) => !onlineIds.contains(id) && !isGroup);
     _notify();
   }
 
-  void _onTyping() {
-    otherTyping = true;
+  void _onTyping(String userId) {
+    typingIds.add(userId);
     _notify();
-    _typingOff?.cancel();
-    _typingOff = Timer(const Duration(seconds: 3), () {
-      otherTyping = false;
+    _typingTimers[userId]?.cancel();
+    _typingTimers[userId] = Timer(const Duration(seconds: 3), () {
+      typingIds.remove(userId);
       _notify();
     });
   }
@@ -78,9 +115,68 @@ class ConversationController extends ChangeNotifier
     _live?.sendTyping();
   }
 
+  // ── receipts ─────────────────────────────────────────────────────────────
+
+  ReceiptStatus _aggregate(String messageId) {
+    final others = members.keys;
+    final r = _receipts[messageId];
+    if (others.isEmpty || r == null) return ReceiptStatus.sent;
+    if (others.every((u) => r[u] == ReceiptStatus.read)) {
+      return ReceiptStatus.read;
+    }
+    if (others.every((u) => r[u] != null)) return ReceiptStatus.delivered;
+    return ReceiptStatus.sent;
+  }
+
+  void _restamp() {
+    for (var i = 0; i < messages.length; i++) {
+      final m = messages[i];
+      if (m.senderId != _me || _isPending(m)) continue;
+      messages[i] = m.copyWith(status: _aggregate(m.id));
+    }
+  }
+
+  void _onReceipt(String messageId, String userId, ReceiptStatus status) {
+    final per = _receipts[messageId] ??= {};
+    final cur = per[userId];
+    if (cur != null && cur.index >= status.index) return; // never downgrade
+    per[userId] = status;
+    final i = messages.indexWhere((m) => m.id == messageId);
+    if (i < 0 || _isPending(messages[i])) return;
+    final agg = _aggregate(messageId);
+    if (agg != messages[i].status) {
+      messages[i] = messages[i].copyWith(status: agg);
+      _notify();
+    }
+  }
+
+  Future<void> _refreshReceipts() async {
+    final mine = messages
+        .where((m) => m.senderId == _me && !_isPending(m))
+        .map((m) => m.id)
+        .toList();
+    final fetched = await _backend.fetchReceipts(mine);
+    fetched.forEach((id, per) {
+      final cur = _receipts[id] ??= {};
+      per.forEach((u, s) {
+        if (cur[u] == null || cur[u]!.index < s.index) cur[u] = s;
+      });
+    });
+    _restamp();
+  }
+
+  // ── loading ──────────────────────────────────────────────────────────────
+
   /// Load (or reload after reconnect) the latest page and merge it in.
   Future<void> _sync() async {
     try {
+      final people = await _backend.fetchMembers(conversationId);
+      members
+        ..clear()
+        ..addEntries(
+          people.where((p) => p.id != _me).map((p) => MapEntry(p.id, p)),
+        );
+
       final server = await _backend.fetchMessages(
         conversationId,
         limit: pageSize,
@@ -104,19 +200,6 @@ class ConversationController extends ChangeNotifier
     }
     loading = false;
     _notify();
-  }
-
-  Future<void> _refreshReceipts() async {
-    final mine = messages
-        .where((m) => m.senderId == _me && !_isPending(m))
-        .map((m) => m.id)
-        .toList();
-    final receipts = await _backend.fetchReceipts(mine, other.id);
-    for (var i = 0; i < messages.length; i++) {
-      final m = messages[i];
-      if (m.senderId != _me || _isPending(m)) continue;
-      messages[i] = m.copyWith(status: receipts[m.id] ?? ReceiptStatus.sent);
-    }
   }
 
   /// Fetch the page of history older than what we have.
@@ -159,19 +242,14 @@ class ConversationController extends ChangeNotifier
       );
       _sort();
       if (m.senderId != _me) {
-        otherTyping = false;
+        typingIds.remove(m.senderId);
         _markRead();
       }
     }
     _notify();
   }
 
-  void _applyReceipt(String messageId, ReceiptStatus status) {
-    final i = messages.indexWhere((m) => m.id == messageId);
-    if (i < 0 || messages[i].status.index >= status.index) return;
-    messages[i] = messages[i].copyWith(status: status);
-    _notify();
-  }
+  // ── sending ──────────────────────────────────────────────────────────────
 
   Future<void> send(String text) async {
     final body = text.trim();
@@ -193,7 +271,7 @@ class ConversationController extends ChangeNotifier
     const pending = {ReceiptStatus.sending, ReceiptStatus.failed};
     try {
       await _backend.sendMessage(m);
-      _setStatus(m.id, ReceiptStatus.sent, onlyFrom: pending);
+      _setStatus(m.id, _aggregate(m.id), onlyFrom: pending);
     } catch (e) {
       // Postgres 23505 = already inserted (retry after a lost response).
       final dup = e.toString().contains('23505');
@@ -249,7 +327,9 @@ class ConversationController extends ChangeNotifier
   void dispose() {
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
-    _typingOff?.cancel();
+    for (final t in _typingTimers.values) {
+      t.cancel();
+    }
     _live?.close();
     super.dispose();
   }

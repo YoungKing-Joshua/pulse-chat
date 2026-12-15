@@ -57,6 +57,26 @@ class SupabaseChatBackend implements ChatBackend {
       (await client.rpc('start_chat', params: {'other': otherId})) as String;
 
   @override
+  Future<String> createGroup(String title, List<String> memberIds) async =>
+      (await client.rpc(
+        'create_group',
+        params: {'group_title': title, 'member_ids': memberIds},
+      )) as String;
+
+  @override
+  Future<List<Profile>> fetchMembers(String conversationId) async {
+    final rows = await client
+        .from('members')
+        .select('profiles(id,display_name,is_guest)')
+        .eq('conversation_id', conversationId);
+    return [
+      for (final r in rows)
+        if (r['profiles'] is Map)
+          Profile.fromMap(Map<String, dynamic>.from(r['profiles'] as Map)),
+    ];
+  }
+
+  @override
   Future<List<Message>> fetchMessages(
     String conversationId, {
     int limit = 50,
@@ -74,22 +94,20 @@ class SupabaseChatBackend implements ChatBackend {
   }
 
   @override
-  Future<Map<String, ReceiptStatus>> fetchReceipts(
+  Future<Map<String, Map<String, ReceiptStatus>>> fetchReceipts(
     List<String> messageIds,
-    String userId,
   ) async {
     if (messageIds.isEmpty) return {};
     final rows = await client
         .from('receipts')
-        .select('message_id,status')
-        .eq('user_id', userId)
+        .select('message_id,user_id,status')
         .inFilter('message_id', messageIds);
-    return {
-      for (final r in rows)
-        r['message_id'] as String: r['status'] == 'read'
-            ? ReceiptStatus.read
-            : ReceiptStatus.delivered,
-    };
+    final out = <String, Map<String, ReceiptStatus>>{};
+    for (final r in rows) {
+      (out[r['message_id'] as String] ??= {})[r['user_id'] as String] =
+          r['status'] == 'read' ? ReceiptStatus.read : ReceiptStatus.delivered;
+    }
+    return out;
   }
 
   @override
@@ -132,11 +150,7 @@ class SupabaseChatBackend implements ChatBackend {
   }
 
   @override
-  LiveConversation openConversation(
-    String conversationId,
-    String otherId,
-    LiveHandlers h,
-  ) {
+  LiveConversation openConversation(String conversationId, LiveHandlers h) {
     final db = client
         .channel('conv-db-$conversationId')
         .onPostgresChanges(
@@ -156,9 +170,11 @@ class SupabaseChatBackend implements ChatBackend {
           table: 'receipts',
           callback: (p) {
             final r = p.newRecord;
-            if (r.isEmpty || r['user_id'] != otherId) return;
+            // Our own receipts (for others' messages) are not interesting here.
+            if (r.isEmpty || r['user_id'] == myId) return;
             h.onReceipt(
               r['message_id'] as String,
+              r['user_id'] as String,
               r['status'] == 'read'
                   ? ReceiptStatus.read
                   : ReceiptStatus.delivered,
@@ -183,12 +199,14 @@ class SupabaseChatBackend implements ChatBackend {
               final from = (inner is Map
                   ? inner['user_id']
                   : payload['user_id']);
-              if (from == otherId) h.onTyping();
+              if (from is String && from != myId) h.onTyping(from);
             },
           )
           ..onPresenceSync(
-            (_) =>
-                h.onPresence(live.presenceState().any((s) => s.key == otherId)),
+            (_) => h.onPresence({
+              for (final s in live.presenceState())
+                if (s.key != myId) s.key,
+            }),
           )
           ..subscribe((status, _) {
             if (status == RealtimeSubscribeStatus.subscribed) {

@@ -13,7 +13,7 @@ Captured from the demo build in headless Chrome.
 
 ## Features
 - Email sign-in and one-tap **guest login** (Supabase anonymous auth)
-- Live messages that persist, delivered/read ticks, unread badges
+- Direct chats and group chats (2+ other members); live messages that persist, delivered/read ticks (in groups: read once everyone has read), unread badges
 - Typing indicator and online status (Realtime broadcast + presence)
 - Offline tolerance: failed sends are marked and retried; missed messages are fetched on reconnect
 - History pagination (older messages load as you scroll up)
@@ -54,7 +54,7 @@ flowchart LR
 `main.dart` picks the backend: real keys in `lib/config/env.dart` → Supabase; placeholders → demo. Screens and controllers only see the two interfaces.
 
 ### Data model (`supabase/schema.sql`)
-`profiles`, `conversations`, `members`, `messages`, `receipts` (delivered/read). Row level security limits everything to conversation members. Clients cannot write `members`, `conversations` or `receipts` directly: `start_chat()`, `mark_delivered()` and `mark_read()` do it. A trigger on `auth.users` creates a profile on signup, guests included. `messages`, `receipts` and `members` are in the `supabase_realtime` publication.
+`profiles`, `conversations`, `members`, `messages`, `receipts` (delivered/read). Row level security limits everything to conversation members. Clients cannot write `members`, `conversations` or `receipts` directly: `start_chat()`, `create_group()`, `mark_delivered()` and `mark_read()` do it. A trigger on `auth.users` creates a profile on signup, guests included. `messages`, `receipts` and `members` are in the `supabase_realtime` publication.
 
 ### Folder layout
 ```
@@ -88,7 +88,8 @@ You get a "Demo" badge and three bots (Pulse Bot, Ava Chen, Marcus Lee) that rep
 
 ### Tests
 ```
-flutter analyze && flutter test
+flutter analyze && flutter test          # app
+cd tool/schema_tests && npm ci && npm test   # schema.sql on PGlite (RLS, triggers, functions)
 ```
 
 ## Deploying the demo
@@ -96,7 +97,7 @@ flutter analyze && flutter test
 
 ## Known limits
 - The Supabase path has been reviewed and unit-tested through the shared interface, but not yet run end to end against a live project. The schema was reviewed by hand, not executed locally.
-- 1:1 chats only; no groups, media, editing or deleting messages.
+- No media, message editing/deleting, or adding/removing group members after creation.
 - No push notifications. Realtime works while the app is open.
 - Typing and presence channels are keyed by conversation id and are not authorized separately from the database rules.
 - Demo mode keeps data in memory only.

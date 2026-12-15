@@ -14,10 +14,14 @@ class ConversationScreen extends StatefulWidget {
   const ConversationScreen({
     super.key,
     required this.conversationId,
-    required this.other,
+    required this.title,
+    this.isGroup = false,
   });
   final String conversationId;
-  final Profile other;
+
+  /// Partner's name (direct) or group title.
+  final String title;
+  final bool isGroup;
   @override
   State<ConversationScreen> createState() => _ConversationScreenState();
 }
@@ -38,7 +42,8 @@ class _ConversationScreenState extends State<ConversationScreen> {
     _c ??= ConversationController(
       AppScope.of(context).backend,
       widget.conversationId,
-      widget.other,
+      title: widget.title,
+      isGroup: widget.isGroup,
     );
   }
 
@@ -69,9 +74,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) {
-        final status = c.otherTyping
-            ? 'typing…'
-            : (c.otherOnline ? 'Online' : 'Offline');
+        final status = c.statusText;
         final highlight = c.otherTyping || c.otherOnline;
         // Reversed list: index 0 is the newest message (sticks to the bottom).
         final msgs = c.messages.reversed.toList();
@@ -83,14 +86,15 @@ class _ConversationScreenState extends State<ConversationScreen> {
             titleSpacing: 0,
             title: Semantics(
               container: true,
-              label: '${widget.other.name}, $status',
+              label: '${widget.title}, $status',
               excludeSemantics: true,
               child: Row(
                 children: [
                   Avatar(
-                    name: widget.other.name,
+                    name: widget.title,
                     size: 38,
-                    online: c.otherOnline,
+                    group: widget.isGroup,
+                    online: widget.isGroup ? null : c.otherOnline,
                   ),
                   const SizedBox(width: Space.md),
                   Expanded(
@@ -98,7 +102,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.other.name,
+                          widget.title,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 16,
@@ -169,7 +173,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
         child: Padding(
           padding: const EdgeInsets.all(Space.xxl),
           child: Text(
-            'No messages yet.\nSay hi to ${widget.other.name} 👋',
+            'No messages yet.\nSay hi to ${widget.title} 👋',
             textAlign: TextAlign.center,
             style: TextStyle(color: pulse.muted, height: 1.5),
           ),
@@ -187,7 +191,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
           itemBuilder: (_, i) {
             if (c.otherTyping && i == 0) {
               return Semantics(
-                label: '${widget.other.name} is typing',
+                label: c.statusText,
                 child: const Padding(
                   padding: EdgeInsets.only(bottom: 6),
                   child: TypingIndicator(),
@@ -219,6 +223,13 @@ class _ConversationScreenState extends State<ConversationScreen> {
             final bubble = MessageBubble(
               message: m,
               mine: m.senderId == me,
+              // Group chats: name the sender at the start of each run.
+              senderName:
+                  widget.isGroup &&
+                      m.senderId != me &&
+                      (older == null || older.senderId != m.senderId)
+                  ? c.nameOf(m.senderId)
+                  : null,
               groupedWithNext:
                   newer != null &&
                   newer.senderId == m.senderId &&
