@@ -79,9 +79,21 @@ class _NewChatScreenState extends State<NewChatScreen> {
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
                 ? Center(
-                    child: Text(
-                      _error!,
-                      style: TextStyle(color: context.pulse.muted),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _error!,
+                          style: TextStyle(color: context.pulse.muted),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() => _loading = true);
+                            _load();
+                          },
+                          child: const Text('Try again'),
+                        ),
+                      ],
                     ),
                   )
                 : _people.isEmpty

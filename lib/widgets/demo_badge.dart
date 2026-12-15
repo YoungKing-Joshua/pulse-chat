@@ -20,7 +20,7 @@ class DemoBadge extends StatelessWidget {
         child: Text(
           'Demo',
           style: TextStyle(
-            color: c.accent,
+            color: c.accentText,
             fontSize: 12,
             fontWeight: FontWeight.w700,
             letterSpacing: 0.3,

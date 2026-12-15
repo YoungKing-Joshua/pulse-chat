@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'tokens.dart';
+
 /// Extra colours that don't map cleanly onto Material's ColorScheme.
 @immutable
 class PulseColors extends ThemeExtension<PulseColors> {
   const PulseColors({
     required this.accent,
+    required this.accentText,
     required this.sentBubble,
     required this.sentText,
     required this.receivedBubble,
@@ -16,6 +19,9 @@ class PulseColors extends ThemeExtension<PulseColors> {
   });
 
   final Color accent;
+
+  /// Accent variant with AA contrast for small text on the page background.
+  final Color accentText;
   final Color sentBubble;
   final Color sentText;
   final Color receivedBubble;
@@ -26,17 +32,19 @@ class PulseColors extends ThemeExtension<PulseColors> {
 
   static const light = PulseColors(
     accent: Color(0xFF4F46E5),
+    accentText: Color(0xFF4F46E5),
     sentBubble: Color(0xFF4F46E5),
     sentText: Colors.white,
     receivedBubble: Color(0xFFE5E7EB),
     receivedText: Color(0xFF111827),
-    muted: Color(0xFF6B7280),
+    muted: Color(0xFF5B6270),
     online: Color(0xFF22C55E),
     tickRead: Color(0xFF7DD3FC),
   );
 
   static const dark = PulseColors(
     accent: Color(0xFF5B5FEF),
+    accentText: Color(0xFF9DA0FF),
     sentBubble: Color(0xFF5B5FEF),
     sentText: Colors.white,
     receivedBubble: Color(0xFF262A33),
@@ -137,6 +145,13 @@ class AppTheme {
             borderRadius: BorderRadius.circular(16),
           ),
           textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: colors.accentText,
+          minimumSize: const Size(Sizes.tap, Sizes.tap),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(

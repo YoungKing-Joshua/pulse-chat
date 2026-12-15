@@ -103,9 +103,22 @@ class ChatListScreen extends StatelessWidget {
                     horizontal: 16,
                     vertical: 8,
                   ),
-                  child: Text(
-                    controller.error!,
-                    style: TextStyle(color: context.pulse.muted, fontSize: 13),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          controller.error!,
+                          style: TextStyle(
+                            color: context.pulse.muted,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: controller.refresh,
+                        child: const Text('Retry'),
+                      ),
+                    ],
                   ),
                 ),
               Expanded(child: _body(context)),
@@ -175,93 +188,101 @@ class _ChatTile extends StatelessWidget {
     final preview = chat.lastBody == null
         ? 'Say hello 👋'
         : (chat.lastSender == myId ? 'You: ${chat.lastBody}' : chat.lastBody!);
-    return InkWell(
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          children: [
-            Avatar(name: chat.otherName, size: 52),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          chat.otherName,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 16,
+      label:
+          '${chat.otherName}. ${chat.unread > 0 ? '${chat.unread} unread. ' : ''}'
+          '$preview. ${listTime(chat.lastAt)}',
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
+            children: [
+              Avatar(name: chat.otherName, size: 52),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            chat.otherName,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                            ),
                           ),
                         ),
-                      ),
-                      if (chat.otherIsGuest) ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          'guest',
-                          style: TextStyle(color: c.muted, fontSize: 11),
-                        ),
+                        if (chat.otherIsGuest) ...[
+                          const SizedBox(width: 6),
+                          Text(
+                            'guest',
+                            style: TextStyle(color: c.muted, fontSize: 11),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                  const SizedBox(height: 3),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      preview,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: unread
+                            ? Theme.of(context).colorScheme.onSurface
+                            : c.muted,
+                        fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
                   Text(
-                    preview,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    listTime(chat.lastAt),
                     style: TextStyle(
-                      color: unread
-                          ? Theme.of(context).colorScheme.onSurface
-                          : c.muted,
-                      fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+                      color: unread ? c.accentText : c.muted,
+                      fontSize: 12,
+                      fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
                     ),
                   ),
+                  const SizedBox(height: 6),
+                  if (unread)
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 22),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.accent,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${chat.unread}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 22),
                 ],
               ),
-            ),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  listTime(chat.lastAt),
-                  style: TextStyle(
-                    color: unread ? c.accent : c.muted,
-                    fontSize: 12,
-                    fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                if (unread)
-                  Container(
-                    constraints: const BoxConstraints(minWidth: 22),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.accent,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '${chat.unread}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  )
-                else
-                  const SizedBox(height: 22),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

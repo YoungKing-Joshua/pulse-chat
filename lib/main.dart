@@ -11,6 +11,7 @@ import 'services/supabase_chat_backend.dart';
 import 'state/auth_controller.dart';
 import 'state/theme_controller.dart';
 import 'theme/app_theme.dart';
+import 'theme/tokens.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -64,6 +65,14 @@ class PulseApp extends StatelessWidget {
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: theme.mode,
+          builder: (context, child) => Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: Sizes.maxContentWidth,
+              ),
+              child: child,
+            ),
+          ),
           home: auth.signedIn ? const HomeScreen() : const LoginScreen(),
         ),
       ),

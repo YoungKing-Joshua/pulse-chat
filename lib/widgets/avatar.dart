@@ -28,42 +28,44 @@ class Avatar extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final bg = HSLColor.fromAHSL(1, hue, 0.55, dark ? 0.32 : 0.88).toColor();
     final fg = HSLColor.fromAHSL(1, hue, 0.6, dark ? 0.85 : 0.35).toColor();
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          CircleAvatar(
-            radius: size / 2,
-            backgroundColor: bg,
-            child: Text(
-              initialsOf(name),
-              style: TextStyle(
-                color: fg,
-                fontWeight: FontWeight.w700,
-                fontSize: size * 0.34,
-              ),
-            ),
-          ),
-          if (online != null)
-            Positioned(
-              right: -1,
-              bottom: -1,
-              child: Container(
-                width: size * 0.28,
-                height: size * 0.28,
-                decoration: BoxDecoration(
-                  color: online! ? context.pulse.online : context.pulse.muted,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    width: 2,
-                  ),
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            CircleAvatar(
+              radius: size / 2,
+              backgroundColor: bg,
+              child: Text(
+                initialsOf(name),
+                style: TextStyle(
+                  color: fg,
+                  fontWeight: FontWeight.w700,
+                  fontSize: size * 0.34,
                 ),
               ),
             ),
-        ],
+            if (online != null)
+              Positioned(
+                right: -1,
+                bottom: -1,
+                child: Container(
+                  width: size * 0.28,
+                  height: size * 0.28,
+                  decoration: BoxDecoration(
+                    color: online! ? context.pulse.online : context.pulse.muted,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      width: 2,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
