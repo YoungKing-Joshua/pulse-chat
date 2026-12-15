@@ -7,7 +7,6 @@ import 'package:pulse/services/demo_backend.dart';
 import 'package:pulse/state/auth_controller.dart';
 import 'package:pulse/state/theme_controller.dart';
 import 'package:pulse/theme/app_theme.dart';
-import 'package:pulse/widgets/message_bubble.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -34,21 +33,18 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Only the newest page is loaded: no day separator for the oldest day yet.
-    expect(find.byType(DaySeparator), findsNothing);
+    // Only the newest page is loaded, so the oldest message is not there yet.
+    expect(find.text(DemoChatBackend.firstAvaMessage), findsNothing);
 
     // Fling toward older messages until the whole history has loaded and the
-    // first day's separator is built.
-    for (
-      var i = 0;
-      i < 40 && find.byType(DaySeparator).evaluate().isEmpty;
-      i++
-    ) {
+    // very first message is built.
+    final first = find.text(DemoChatBackend.firstAvaMessage);
+    for (var i = 0; i < 40 && first.evaluate().isEmpty; i++) {
       await tester.fling(find.byType(ListView), const Offset(0, 600), 3000);
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump(const Duration(milliseconds: 400));
     }
-    expect(find.byType(DaySeparator), findsWidgets);
+    expect(first, findsOneWidget);
     expect(find.text('No messages yet.\nSay hi to Ava Chen 👋'), findsNothing);
   });
 }

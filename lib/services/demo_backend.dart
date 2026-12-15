@@ -43,6 +43,9 @@ class DemoChatBackend implements ChatBackend {
   final double botDelayScale;
 
   static const meId = 'demo-me';
+
+  /// Oldest message in Ava's 120-message history (used by the paging test).
+  static const firstAvaMessage = 'This is the start of your chat with Ava.';
   static const _bots = <String, ({String name, bool online})>{
     'bot-pulse': (name: 'Pulse Bot', online: true),
     'bot-ava': (name: 'Ava Chen', online: false),
@@ -88,7 +91,7 @@ class DemoChatBackend implements ChatBackend {
       for (var i = 0; i < 120; i++)
         (
           i.isEven ? 'bot-ava' : meId,
-          _history[i % _history.length],
+          i == 0 ? firstAvaMessage : _history[i % _history.length],
           60 * 24 * 3 - i * 7,
         ),
     ], now);
