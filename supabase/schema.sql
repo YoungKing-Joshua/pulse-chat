@@ -351,6 +351,14 @@ grant execute on function public.my_chats()           to authenticated;
 grant execute on function public.mark_delivered(uuid) to authenticated;
 grant execute on function public.mark_read(uuid)      to authenticated;
 
+-- Health check for the optional keep-alive workflow (free projects pause after
+-- a week without activity). Touches the database, reveals nothing.
+create or replace function public.ping()
+returns text
+language sql stable set search_path = public
+as $$ select 'ok'::text $$;
+grant execute on function public.ping() to anon, authenticated;
+
 -- ───────────────────── Realtime ─────────────────────
 -- Typing indicators and online presence use Realtime broadcast/presence
 -- channels, which need no tables.

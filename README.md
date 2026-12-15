@@ -95,6 +95,9 @@ cd tool/schema_tests && npm ci && npm test   # schema.sql on PGlite (RLS, trigge
 ## Deploying the demo
 `.github/workflows/pages.yml` builds the web app in demo mode and deploys it to GitHub Pages on every push to `master`. It uses no secrets.
 
+## Keep-alive (optional)
+Supabase pauses free projects after about a week of inactivity. `.github/workflows/keep-alive.yml` pings the database every 3 days through the public `ping()` function. It skips itself unless you add two repository secrets (Settings → Secrets and variables → Actions): `SUPABASE_URL` and `SUPABASE_ANON_KEY`. If the project is paused or unreachable the run fails, so GitHub emails you. GitHub also disables scheduled workflows after 60 days without repository activity.
+
 ## Known limits
 - The Supabase path has been reviewed and unit-tested through the shared interface, but not yet run end to end against a live project. The schema was reviewed by hand, not executed locally.
 - No media, message editing/deleting, or adding/removing group members after creation.

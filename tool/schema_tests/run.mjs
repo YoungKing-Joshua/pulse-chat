@@ -316,6 +316,12 @@ test('sending a message bumps conversations.last_message_at', async () => {
   assert.ok(after > before);
 });
 
+test('ping() works for signed-out and signed-in callers (keep-alive)', async () => {
+  assert.equal((await asRole('anon', null, () => q(`select ping() p`)))[0].p, 'ok');
+  const a = await user();
+  assert.equal((await as(a, () => q(`select ping() p`)))[0].p, 'ok');
+});
+
 // ── group chats ──────────────────────────────────────────────────────────
 const createGroup = (me, title, ids) =>
   as(me, async () => (await q(`select create_group($1, $2::uuid[]) id`, [title, ids]))[0].id);
