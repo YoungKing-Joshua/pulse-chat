@@ -1,0 +1,293 @@
+-- Pulse: Supabase schema. Paste into the SQL editor and run once.
+-- Safe to re-run: uses "if not exists" / "or replace" / drop-then-create for policies.
+
+-- ───────────────────────── Tables ─────────────────────────
+
+create table if not exists public.profiles (
+  id           uuid primary key references auth.users (id) on delete cascade,
+  display_name text not null,
+  is_guest     boolean not null default false,
+  created_at   timestamptz not null default now()
+);
+
+create table if not exists public.conversations (
+  id              uuid primary key default gen_random_uuid(),
+  created_at      timestamptz not null default now(),
+  last_message_at timestamptz not null default now()
+);
+
+create table if not exists public.members (
+  conversation_id uuid not null references public.conversations (id) on delete cascade,
+  user_id         uuid not null references public.profiles (id) on delete cascade,
+  last_read_at    timestamptz not null default now(),
+  primary key (conversation_id, user_id)
+);
+create index if not exists members_user_idx on public.members (user_id);
+
+create table if not exists public.messages (
+  id              uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.conversations (id) on delete cascade,
+  sender_id       uuid not null references public.profiles (id) on delete cascade,
+  body            text not null check (char_length(body) between 1 and 4000),
+  created_at      timestamptz not null default now()
+);
+create index if not exists messages_conv_created_idx
+  on public.messages (conversation_id, created_at desc);
+
+create table if not exists public.receipts (
+  message_id uuid not null references public.messages (id) on delete cascade,
+  user_id    uuid not null references public.profiles (id) on delete cascade,
+  status     text not null check (status in ('delivered', 'read')),
+  updated_at timestamptz not null default now(),
+  primary key (message_id, user_id)
+);
+
+-- ───────────────────── Helper (avoids RLS recursion) ─────────────────────
+
+create or replace function public.is_member(conv uuid)
+returns boolean
+language sql stable security definer set search_path = public
+as $$
+  select exists (
+    select 1 from public.members
+    where conversation_id = conv and user_id = auth.uid()
+  );
+$$;
+
+-- ───────────────────── Row level security ─────────────────────
+
+alter table public.profiles      enable row level security;
+alter table public.conversations enable row level security;
+alter table public.members       enable row level security;
+alter table public.messages      enable row level security;
+alter table public.receipts      enable row level security;
+
+-- profiles: any signed-in user can find others; you can only edit yourself.
+drop policy if exists "profiles read"   on public.profiles;
+drop policy if exists "profiles update" on public.profiles;
+create policy "profiles read"   on public.profiles for select to authenticated using (true);
+create policy "profiles update" on public.profiles for update to authenticated
+  using (id = auth.uid()) with check (id = auth.uid());
+
+-- conversations: read-only for members; created only via start_chat().
+drop policy if exists "conversations read" on public.conversations;
+create policy "conversations read" on public.conversations for select to authenticated
+  using (public.is_member(id));
+
+-- members: see co-members; update only your own row (last_read_at).
+drop policy if exists "members read"   on public.members;
+drop policy if exists "members update" on public.members;
+create policy "members read"   on public.members for select to authenticated
+  using (public.is_member(conversation_id));
+create policy "members update" on public.members for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- messages: members read; members insert as themselves. No edits/deletes.
+drop policy if exists "messages read"   on public.messages;
+drop policy if exists "messages insert" on public.messages;
+create policy "messages read" on public.messages for select to authenticated
+  using (public.is_member(conversation_id));
+create policy "messages insert" on public.messages for insert to authenticated
+  with check (sender_id = auth.uid() and public.is_member(conversation_id));
+
+-- receipts: members read; written only through mark_delivered()/mark_read().
+drop policy if exists "receipts read" on public.receipts;
+create policy "receipts read" on public.receipts for select to authenticated
+  using (exists (
+    select 1 from public.messages m
+    where m.id = receipts.message_id and public.is_member(m.conversation_id)
+  ));
+
+-- ───────────────────── Signup trigger (email + guest) ─────────────────────
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+declare
+  name text;
+begin
+  name := coalesce(
+    nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''),
+    nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
+    'Guest ' || substr(new.id::text, 1, 4)
+  );
+  insert into public.profiles (id, display_name, is_guest)
+  values (new.id, name, coalesce(new.is_anonymous, false))
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Keep is_guest correct if a guest later upgrades to a real account.
+create or replace function public.handle_user_upgrade()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if coalesce(old.is_anonymous, false) and not coalesce(new.is_anonymous, false) then
+    update public.profiles set is_guest = false where id = new.id;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_upgraded on auth.users;
+create trigger on_auth_user_upgraded
+  after update of is_anonymous on auth.users
+  for each row execute function public.handle_user_upgrade();
+
+-- ───────────────────── Functions ─────────────────────
+
+-- Find or create the 1:1 conversation with another user. Returns its id.
+create or replace function public.start_chat(other uuid)
+returns uuid
+language plpgsql security definer set search_path = public
+as $$
+declare
+  me   uuid := auth.uid();
+  conv uuid;
+begin
+  if me is null then raise exception 'not signed in'; end if;
+  if other is null or other = me then raise exception 'invalid chat partner'; end if;
+  if not exists (select 1 from public.profiles where id = other) then
+    raise exception 'user not found';
+  end if;
+
+  select m1.conversation_id into conv
+  from public.members m1
+  join public.members m2 on m2.conversation_id = m1.conversation_id
+  where m1.user_id = me and m2.user_id = other
+    and (select count(*) from public.members x where x.conversation_id = m1.conversation_id) = 2
+  limit 1;
+
+  if conv is null then
+    insert into public.conversations default values returning id into conv;
+    insert into public.members (conversation_id, user_id) values (conv, me), (conv, other);
+  end if;
+  return conv;
+end;
+$$;
+
+-- Chat list: one row per conversation with partner, last message and unread count.
+create or replace function public.my_chats()
+returns table (
+  conversation_id uuid,
+  other_id        uuid,
+  other_name      text,
+  other_is_guest  boolean,
+  last_body       text,
+  last_at         timestamptz,
+  last_sender     uuid,
+  unread          integer
+)
+language sql stable security definer set search_path = public
+as $$
+  select
+    c.id,
+    o.user_id,
+    p.display_name,
+    p.is_guest,
+    lm.body,
+    coalesce(lm.created_at, c.created_at),
+    lm.sender_id,
+    (select count(*)::int from public.messages mm
+      where mm.conversation_id = c.id
+        and mm.sender_id <> auth.uid()
+        and mm.created_at > me.last_read_at)
+  from public.members me
+  join public.conversations c on c.id = me.conversation_id
+  join public.members o on o.conversation_id = c.id and o.user_id <> auth.uid()
+  join public.profiles p on p.id = o.user_id
+  left join lateral (
+    select body, created_at, sender_id from public.messages
+    where conversation_id = c.id order by created_at desc limit 1
+  ) lm on true
+  where me.user_id = auth.uid()
+  order by coalesce(lm.created_at, c.created_at) desc;
+$$;
+
+-- Mark incoming messages as delivered (conv = null → all my conversations).
+create or replace function public.mark_delivered(conv uuid default null)
+returns void
+language sql security definer set search_path = public
+as $$
+  insert into public.receipts (message_id, user_id, status)
+  select m.id, auth.uid(), 'delivered'
+  from public.messages m
+  join public.members me on me.conversation_id = m.conversation_id and me.user_id = auth.uid()
+  where m.sender_id <> auth.uid()
+    and (conv is null or m.conversation_id = conv)
+  on conflict (message_id, user_id) do nothing;
+$$;
+
+-- Mark everything in a conversation as read and reset its unread badge.
+create or replace function public.mark_read(conv uuid)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+  if not public.is_member(conv) then raise exception 'not a member'; end if;
+
+  insert into public.receipts (message_id, user_id, status)
+  select m.id, auth.uid(), 'read'
+  from public.messages m
+  where m.conversation_id = conv and m.sender_id <> auth.uid()
+  on conflict (message_id, user_id)
+    do update set status = 'read', updated_at = now()
+    where public.receipts.status <> 'read';
+
+  update public.members set last_read_at = now()
+  where conversation_id = conv and user_id = auth.uid();
+end;
+$$;
+
+-- Keep conversations.last_message_at fresh.
+create or replace function public.touch_conversation()
+returns trigger
+language plpgsql security definer set search_path = public
+as $$
+begin
+  update public.conversations set last_message_at = new.created_at
+  where id = new.conversation_id;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_message_created on public.messages;
+create trigger on_message_created
+  after insert on public.messages
+  for each row execute function public.touch_conversation();
+
+-- ───────────────────── Privileges ─────────────────────
+
+revoke all on function public.start_chat(uuid)     from public, anon;
+revoke all on function public.my_chats()           from public, anon;
+revoke all on function public.mark_delivered(uuid) from public, anon;
+revoke all on function public.mark_read(uuid)      from public, anon;
+grant execute on function public.start_chat(uuid)     to authenticated;
+grant execute on function public.my_chats()           to authenticated;
+grant execute on function public.mark_delivered(uuid) to authenticated;
+grant execute on function public.mark_read(uuid)      to authenticated;
+
+-- ───────────────────── Realtime ─────────────────────
+-- Typing indicators and online presence use Realtime broadcast/presence
+-- channels, which need no tables.
+
+do $$
+declare t text;
+begin
+  foreach t in array array['messages', 'receipts', 'members'] loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
+end $$;
