@@ -1,17 +1,27 @@
-# pulse
+# Pulse
 
-A new Flutter project.
+Realtime 1:1 chat built with Flutter and Supabase (free tier). Runs on web and Android.
 
-## Getting Started
+- Email sign-in and guest (anonymous) sign-in
+- Live messages, typing indicator, online status, delivered/read ticks, unread badges
+- Offline-tolerant: unsent messages retry on reconnect, missed messages are fetched on resubscribe
+- Light/dark theme toggle (saved between launches)
 
-This project is a starting point for a Flutter application.
+## Setup
+1. Create a Supabase project and run `supabase/schema.sql` in the SQL editor.
+2. Dashboard → Authentication → enable **Anonymous sign-ins**. For a quick demo, turn off "Confirm email".
+3. `cp lib/config/env.example.dart lib/config/env.dart` and fill in the URL and anon key (git-ignored).
+4. `flutter pub get && flutter run -d chrome`
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Layout
+```
+lib/
+  config/    env.example.dart (committed), env.dart (ignored)
+  models/    plain data classes
+  services/  ChatService: all Supabase calls
+  state/     ChangeNotifier controllers (auth, theme, chat list, conversation)
+  screens/   login, home (bottom nav), chat list, new chat, conversation
+  widgets/   avatar, bubble, composer, typing indicator
+  theme/     light/dark ThemeData
+supabase/schema.sql
+```
