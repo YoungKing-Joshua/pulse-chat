@@ -6,3 +6,5 @@
 | 4 Core tests | done | 14 tests: ordering/dedup, offline retry (auto + tap, no duplicates), unread counts, list search, theme persistence, pagination logic. |
 | 5 Polish | done | Tokens (spacing/radii/44px tap size), AA contrast fixes + contrast tests (accentText, darker muted), semantics labels (bubbles, chat tiles, send, typing), day separators, Enter-to-send, error banners with Retry, 760px content cap on web. |
 | 6 History pagination | done | Pages of 50 via before-cursor on both backends; scroll-near-top loads older, spinner at top, dedup + ordering kept. Controller + widget tests (120-message demo chat). |
+| 8 Pages deploy | done | .github/workflows/pages.yml builds in demo mode and deploys; Pages enabled via gh (build_type=workflow); first run succeeded. Live: https://youngking-joshua.github.io/pulse-chat/ |
+| 7 README | done | Overview, mermaid architecture, setup, demo mode, screenshots (headless Chrome of the demo build), known limits. Also fixed login logo stretching full width (found via screenshot). |
