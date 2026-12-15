@@ -24,6 +24,18 @@ create table if not exists public.members (
 );
 create index if not exists members_user_idx on public.members (user_id);
 
+-- Group chats: a conversation is either a 'direct' pair or a titled 'group'.
+alter table public.conversations add column if not exists kind text not null default 'direct';
+alter table public.conversations add column if not exists title text;
+alter table public.conversations add column if not exists created_by uuid
+  references public.profiles (id) on delete set null;
+alter table public.conversations drop constraint if exists conversations_kind_check;
+alter table public.conversations add constraint conversations_kind_check
+  check (kind in ('direct', 'group'));
+alter table public.conversations drop constraint if exists conversations_group_title;
+alter table public.conversations add constraint conversations_group_title
+  check (kind = 'direct' or (title is not null and char_length(title) between 1 and 60));
+
 create table if not exists public.messages (
   id              uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.conversations (id) on delete cascade,
@@ -171,8 +183,8 @@ begin
   select m1.conversation_id into conv
   from public.members m1
   join public.members m2 on m2.conversation_id = m1.conversation_id
+  join public.conversations c on c.id = m1.conversation_id and c.kind = 'direct'
   where m1.user_id = me and m2.user_id = other
-    and (select count(*) from public.members x where x.conversation_id = m1.conversation_id) = 2
   limit 1;
 
   if conv is null then
@@ -183,40 +195,87 @@ begin
 end;
 $$;
 
--- Chat list: one row per conversation with partner, last message and unread count.
-create or replace function public.my_chats()
+-- Create a group chat. The caller is added automatically; needs 2+ other members.
+create or replace function public.create_group(group_title text, member_ids uuid[])
+returns uuid
+language plpgsql security definer set search_path = public
+as $$
+declare
+  me    uuid := auth.uid();
+  conv  uuid;
+  ids   uuid[];
+  t     text := trim(coalesce(group_title, ''));
+begin
+  if me is null then raise exception 'not signed in'; end if;
+  if char_length(t) not between 1 and 60 then raise exception 'invalid group title'; end if;
+
+  select array_agg(distinct x) into ids
+  from unnest(coalesce(member_ids, '{}'::uuid[])) x
+  where x is not null and x <> me;
+
+  if coalesce(array_length(ids, 1), 0) < 2 then
+    raise exception 'a group needs at least 2 other members';
+  end if;
+  if array_length(ids, 1) > 49 then raise exception 'too many members'; end if;
+  if (select count(*) from public.profiles where id = any (ids)) <> array_length(ids, 1) then
+    raise exception 'user not found';
+  end if;
+
+  insert into public.conversations (kind, title, created_by)
+  values ('group', t, me) returning id into conv;
+  insert into public.members (conversation_id, user_id)
+  select conv, u from unnest(ids || me) u;
+  return conv;
+end;
+$$;
+
+-- Chat list: one row per conversation. For direct chats "title" is the partner's
+-- name; for groups it is the group title and other_id is null.
+drop function if exists public.my_chats();
+create function public.my_chats()
 returns table (
   conversation_id uuid,
+  kind            text,
+  title           text,
   other_id        uuid,
-  other_name      text,
   other_is_guest  boolean,
+  member_count    integer,
   last_body       text,
   last_at         timestamptz,
   last_sender     uuid,
+  last_sender_name text,
   unread          integer
 )
 language sql stable security definer set search_path = public
 as $$
   select
     c.id,
-    o.user_id,
-    p.display_name,
-    p.is_guest,
+    c.kind,
+    case when c.kind = 'group' then c.title else peer.display_name end,
+    peer.id,
+    coalesce(peer.is_guest, false),
+    (select count(*)::int from public.members x where x.conversation_id = c.id),
     lm.body,
     coalesce(lm.created_at, c.created_at),
     lm.sender_id,
+    lp.display_name,
     (select count(*)::int from public.messages mm
       where mm.conversation_id = c.id
         and mm.sender_id <> auth.uid()
         and mm.created_at > me.last_read_at)
   from public.members me
   join public.conversations c on c.id = me.conversation_id
-  join public.members o on o.conversation_id = c.id and o.user_id <> auth.uid()
-  join public.profiles p on p.id = o.user_id
+  left join lateral (
+    select p.id, p.display_name, p.is_guest
+    from public.members o join public.profiles p on p.id = o.user_id
+    where o.conversation_id = c.id and o.user_id <> auth.uid()
+    limit 1
+  ) peer on c.kind = 'direct'
   left join lateral (
     select body, created_at, sender_id from public.messages
     where conversation_id = c.id order by created_at desc limit 1
   ) lm on true
+  left join public.profiles lp on lp.id = lm.sender_id
   where me.user_id = auth.uid()
   order by coalesce(lm.created_at, c.created_at) desc;
 $$;
@@ -281,10 +340,12 @@ revoke insert, update, delete on public.conversations, public.members, public.re
 revoke update, delete on public.messages from anon, authenticated;
 revoke all on all tables in schema public from anon;
 
+revoke all on function public.create_group(text, uuid[]) from public, anon;
 revoke all on function public.start_chat(uuid)     from public, anon;
 revoke all on function public.my_chats()           from public, anon;
 revoke all on function public.mark_delivered(uuid) from public, anon;
 revoke all on function public.mark_read(uuid)      from public, anon;
+grant execute on function public.create_group(text, uuid[]) to authenticated;
 grant execute on function public.start_chat(uuid)     to authenticated;
 grant execute on function public.my_chats()           to authenticated;
 grant execute on function public.mark_delivered(uuid) to authenticated;

@@ -316,7 +316,130 @@ test('sending a message bumps conversations.last_message_at', async () => {
   assert.ok(after > before);
 });
 
-// GROUP_TESTS_PLACEHOLDER
+// ── group chats ──────────────────────────────────────────────────────────
+const createGroup = (me, title, ids) =>
+  as(me, async () => (await q(`select create_group($1, $2::uuid[]) id`, [title, ids]))[0].id);
+
+async function crew() {
+  const [a, b, c, d, outsider] = [await user(), await user(), await user(), await user(), await user()];
+  const conv = await createGroup(a, 'Design crew', [b, c, d]);
+  return { a, b, c, d, outsider, conv };
+}
+
+test('create_group adds the creator and members, as a titled group', async () => {
+  const { a, b, c, d, conv } = await crew();
+  const [row] = await q(`select kind, title, created_by from conversations where id=$1`, [conv]);
+  assert.deepEqual(row, { kind: 'group', title: 'Design crew', created_by: a });
+  const m = (await q(`select user_id from members where conversation_id=$1`, [conv])).map((r) => r.user_id).sort();
+  assert.deepEqual(m, [a, b, c, d].sort());
+});
+
+test('create_group trims the title and de-duplicates members', async () => {
+  const a = await user(), b = await user(), c = await user();
+  const conv = await createGroup(a, '  Trio  ', [b, b, c, a]);
+  assert.equal((await q(`select title from conversations where id=$1`, [conv]))[0].title, 'Trio');
+  assert.equal((await q(`select count(*)::int n from members where conversation_id=$1`, [conv]))[0].n, 3);
+});
+
+test('create_group validates title, member count and users', async () => {
+  const a = await user(), b = await user(), c = await user();
+  await denied(createGroup(a, '', [b, c]), /invalid group title/);
+  await denied(createGroup(a, '   ', [b, c]), /invalid group title/);
+  await denied(createGroup(a, 'x'.repeat(61), [b, c]), /invalid group title/);
+  await denied(createGroup(a, 'Solo', []), /at least 2/);
+  await denied(createGroup(a, 'Pair', [b]), /at least 2/);
+  await denied(createGroup(a, 'Dupes', [b, b, a]), /at least 2/);
+  await denied(createGroup(a, 'Ghost', [b, '00000000-0000-0000-0000-000000000000']), /not found/);
+  const many = [];
+  for (let i = 0; i < 50; i++) many.push(await user());
+  await denied(createGroup(a, 'Huge', many), /too many/);
+  await denied(asRole('authenticated', null, () => q(`select create_group('X', $1::uuid[])`, [[b, c]])), /not signed in/);
+  await denied(asRole('anon', null, () => q(`select create_group('X', $1::uuid[])`, [[b, c]])));
+});
+
+test('only members see a group, its messages and its members', async () => {
+  const { a, b, outsider, conv } = await crew();
+  await send(a, conv, 'hi team');
+  await send(b, conv, 'hey');
+  for (const u of [a, b]) {
+    assert.equal((await as(u, () => q(`select * from messages where conversation_id=$1`, [conv]))).length, 2);
+    assert.equal((await as(u, () => q(`select * from members where conversation_id=$1`, [conv]))).length, 4);
+  }
+  assert.equal((await as(outsider, () => q(`select * from conversations where id=$1`, [conv]))).length, 0);
+  assert.equal((await as(outsider, () => q(`select * from messages where conversation_id=$1`, [conv]))).length, 0);
+  assert.equal((await as(outsider, () => q(`select * from members where conversation_id=$1`, [conv]))).length, 0);
+  assert.equal((await as(outsider, () => q(`select * from my_chats()`))).length, 0);
+  await denied(as(outsider, () => q(`insert into messages (conversation_id, sender_id, body) values ($1,$2,'x')`, [conv, outsider])));
+});
+
+test('clients cannot create or alter conversations directly (no fake groups)', async () => {
+  const { a, b, conv } = await crew();
+  await denied(as(a, () => q(`insert into conversations (kind, title) values ('group','Mine')`)));
+  await denied(as(a, () => q(`update conversations set title='Renamed' where id=$1`, [conv])));
+  await denied(as(a, () => q(`update conversations set kind='direct' where id=$1`, [conv])));
+  await denied(as(b, () => q(`insert into members (conversation_id, user_id) values ($1,$2)`, [conv, b])));
+});
+
+test('table constraint: a group must have a title', async () => {
+  await denied(db.query(`insert into conversations (kind) values ('group')`), /violates check|conversations_group_title/);
+  await denied(db.query(`insert into conversations (kind, title) values ('channel','x')`), /violates check|conversations_kind_check/);
+});
+
+test('start_chat never returns a group, even for two group members', async () => {
+  const { a, b, conv } = await crew();
+  const direct = await startChat(a, b);
+  assert.notEqual(direct, conv);
+  assert.equal((await q(`select kind from conversations where id=$1`, [direct]))[0].kind, 'direct');
+  assert.equal(await startChat(b, a), direct);
+});
+
+test('my_chats: group shows title, member count, last sender and unread', async () => {
+  const { a, b, c, conv } = await crew();
+  await send(a, conv, 'ship it');
+  await send(b, conv, 'on it');
+  const [row] = await as(c, () => q(`select * from my_chats()`));
+  assert.equal(row.kind, 'group');
+  assert.equal(row.title, 'Design crew');
+  assert.equal(row.other_id, null);
+  assert.equal(row.member_count, 4);
+  assert.equal(row.last_body, 'on it');
+  assert.equal(row.last_sender, b);
+  assert.ok(row.last_sender_name);
+  assert.equal(row.unread, 2);
+
+  await as(c, () => q(`select mark_read($1)`, [conv]));
+  assert.equal((await as(c, () => q(`select unread from my_chats()`)))[0].unread, 0);
+  assert.equal((await as(a, () => q(`select unread from my_chats()`)))[0].unread, 1); // b's message
+});
+
+test('my_chats: direct chats still report the partner as title', async () => {
+  const a = await user({ email: 'amy@example.com' }), b = await user({ email: 'ben@example.com' });
+  const conv = await startChat(a, b);
+  const [row] = await as(a, () => q(`select * from my_chats()`));
+  assert.equal(row.conversation_id, conv);
+  assert.equal(row.kind, 'direct');
+  assert.equal(row.title, 'ben');
+  assert.equal(row.other_id, b);
+  assert.equal(row.member_count, 2);
+});
+
+test('group receipts: every other member can have their own, visible to members only', async () => {
+  const { a, b, c, d, outsider, conv } = await crew();
+  const m = await send(a, conv, 'standup?');
+  await as(b, () => q(`select mark_delivered($1)`, [conv]));
+  await as(c, () => q(`select mark_read($1)`, [conv]));
+  const rows = await as(a, () => q(`select user_id, status from receipts where message_id=$1 order by status`, [m]));
+  assert.deepEqual(rows.map((r) => [r.user_id, r.status]).sort(), [[b, 'delivered'], [c, 'read']].sort());
+  assert.equal((await as(outsider, () => q(`select * from receipts`))).length, 0);
+  assert.ok(d);
+});
+
+test('group members cannot fake each other\'s receipts', async () => {
+  const { a, b, conv } = await crew();
+  const m = await send(a, conv, 'hello');
+  await denied(as(a, () => q(`insert into receipts (message_id, user_id, status) values ($1,$2,'read')`, [m, b])));
+});
+
 
 // ── run ──────────────────────────────────────────────────────────────────
 let failed = 0;
