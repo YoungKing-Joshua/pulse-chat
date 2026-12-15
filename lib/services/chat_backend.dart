@@ -49,6 +49,10 @@ abstract class ChatBackend {
   Future<List<Profile>> searchProfiles(String query);
   Future<String> startChat(String otherId);
 
+  /// The signed-in user's own profile, and renaming it (1–40 characters).
+  Future<Profile> fetchMyProfile();
+  Future<void> updateDisplayName(String name);
+
   /// Up to [limit] messages, oldest-first. With [before], only messages
   /// strictly older than that instant (for history paging).
   Future<List<Message>> fetchMessages(

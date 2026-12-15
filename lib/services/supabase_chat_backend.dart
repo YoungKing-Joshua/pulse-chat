@@ -40,6 +40,19 @@ class SupabaseChatBackend implements ChatBackend {
   }
 
   @override
+  Future<Profile> fetchMyProfile() async => Profile.fromMap(
+    await client.from('profiles').select().eq('id', myId).single(),
+  );
+
+  @override
+  Future<void> updateDisplayName(String name) async {
+    await client
+        .from('profiles')
+        .update({'display_name': name.trim()})
+        .eq('id', myId);
+  }
+
+  @override
   Future<String> startChat(String otherId) async =>
       (await client.rpc('start_chat', params: {'other': otherId})) as String;
 

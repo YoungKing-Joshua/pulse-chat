@@ -188,6 +188,21 @@ class DemoChatBackend implements ChatBackend {
     ];
   }
 
+  String _myName = 'Demo User';
+
+  @override
+  Future<Profile> fetchMyProfile() async =>
+      Profile(id: meId, name: _myName, isGuest: false);
+
+  @override
+  Future<void> updateDisplayName(String name) async {
+    final n = name.trim();
+    if (n.isEmpty || n.length > 40) {
+      throw ArgumentError('Name must be 1–40 characters.');
+    }
+    _myName = n;
+  }
+
   @override
   Future<String> startChat(String otherId) async {
     for (final c in _convs.values) {

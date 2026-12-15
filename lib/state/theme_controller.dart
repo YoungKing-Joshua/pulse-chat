@@ -23,8 +23,11 @@ class ThemeController extends ChangeNotifier {
       (_mode == ThemeMode.system &&
           MediaQuery.platformBrightnessOf(context) == Brightness.dark);
 
-  Future<void> toggle(BuildContext context) async {
-    _mode = isDark(context) ? ThemeMode.light : ThemeMode.dark;
+  Future<void> toggle(BuildContext context) =>
+      setMode(isDark(context) ? ThemeMode.light : ThemeMode.dark);
+
+  Future<void> setMode(ThemeMode mode) async {
+    _mode = mode;
     notifyListeners();
     (await SharedPreferences.getInstance()).setString(_key, _mode.name);
   }
