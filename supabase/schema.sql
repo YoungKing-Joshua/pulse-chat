@@ -41,8 +41,12 @@ create table if not exists public.messages (
   conversation_id uuid not null references public.conversations (id) on delete cascade,
   sender_id       uuid not null references public.profiles (id) on delete cascade,
   body            text not null check (char_length(body) between 1 and 4000),
-  created_at      timestamptz not null default now()
+  created_at      timestamptz not null default clock_timestamp()
 );
+-- clock_timestamp() (not now()) so messages inserted in one transaction still get
+-- distinct, ordered timestamps. Also applied to databases created by an older version.
+alter table public.messages alter column created_at set default clock_timestamp();
+
 create index if not exists messages_conv_created_idx
   on public.messages (conversation_id, created_at desc);
 

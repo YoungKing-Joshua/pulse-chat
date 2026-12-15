@@ -49,8 +49,13 @@ async function user({ email, anon = false, meta = {} } = {}) {
   return r.id;
 }
 const startChat = (me, other) => as(me, async () => (await q(`select start_chat($1) id`, [other]))[0].id);
-const send = (me, conv, body) =>
-  as(me, async () => (await q(`insert into messages (conversation_id, sender_id, body) values ($1,$2,$3) returning id`, [conv, me, body]))[0].id);
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// Small gap so consecutive messages never share a timestamp on a fast machine.
+async function send(me, conv, body) {
+  await pause(4);
+  return as(me, async () =>
+    (await q(`insert into messages (conversation_id, sender_id, body) values ($1,$2,$3) returning id`, [conv, me, body]))[0].id);
+}
 
 const tests = [];
 const test = (name, fn) => tests.push([name, fn]);
