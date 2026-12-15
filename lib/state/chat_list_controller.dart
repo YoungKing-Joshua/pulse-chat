@@ -92,8 +92,9 @@ class ChatListController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed)
+    if (state == AppLifecycleState.resumed) {
       _scheduleRefresh(markDelivered: true);
+    }
   }
 
   @override

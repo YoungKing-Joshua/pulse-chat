@@ -108,8 +108,9 @@ class ChatListScreen extends StatelessWidget {
   }
 
   Widget _body(BuildContext context) {
-    if (controller.loading)
+    if (controller.loading) {
       return const Center(child: CircularProgressIndicator());
+    }
     final items = controller.visible;
     if (items.isEmpty) {
       final searching = controller.query.trim().isNotEmpty;

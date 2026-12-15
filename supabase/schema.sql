@@ -68,19 +68,25 @@ drop policy if exists "profiles update" on public.profiles;
 create policy "profiles read"   on public.profiles for select to authenticated using (true);
 create policy "profiles update" on public.profiles for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
+-- Only display_name is user-editable (not id / is_guest).
+revoke update on public.profiles from authenticated;
+grant update (display_name) on public.profiles to authenticated;
+alter table public.profiles drop constraint if exists profiles_name_len;
+alter table public.profiles add constraint profiles_name_len
+  check (char_length(display_name) between 1 and 40);
 
 -- conversations: read-only for members; created only via start_chat().
 drop policy if exists "conversations read" on public.conversations;
 create policy "conversations read" on public.conversations for select to authenticated
   using (public.is_member(id));
 
--- members: see co-members; update only your own row (last_read_at).
+-- members: see co-members. No client writes at all: rows are created by
+-- start_chat() and last_read_at is bumped by mark_read(). (An update policy
+-- would let a user rewrite conversation_id and join any chat.)
 drop policy if exists "members read"   on public.members;
 drop policy if exists "members update" on public.members;
-create policy "members read"   on public.members for select to authenticated
+create policy "members read" on public.members for select to authenticated
   using (public.is_member(conversation_id));
-create policy "members update" on public.members for update to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- messages: members read; members insert as themselves. No edits/deletes.
 drop policy if exists "messages read"   on public.messages;
@@ -107,11 +113,11 @@ as $$
 declare
   name text;
 begin
-  name := coalesce(
+  name := left(coalesce(
     nullif(trim(new.raw_user_meta_data ->> 'display_name'), ''),
     nullif(split_part(coalesce(new.email, ''), '@', 1), ''),
     'Guest ' || substr(new.id::text, 1, 4)
-  );
+  ), 40);
   insert into public.profiles (id, display_name, is_guest)
   values (new.id, name, coalesce(new.is_anonymous, false))
   on conflict (id) do nothing;
@@ -158,6 +164,9 @@ begin
   if not exists (select 1 from public.profiles where id = other) then
     raise exception 'user not found';
   end if;
+
+  -- Serialize concurrent calls for the same pair so we never create duplicates.
+  perform pg_advisory_xact_lock(hashtext(least(me::text, other::text) || greatest(me::text, other::text)));
 
   select m1.conversation_id into conv
   from public.members m1
@@ -265,6 +274,12 @@ create trigger on_message_created
   for each row execute function public.touch_conversation();
 
 -- ───────────────────── Privileges ─────────────────────
+
+-- Defense in depth on top of RLS: clients never write these tables directly.
+revoke insert, update, delete on public.conversations, public.members, public.receipts
+  from anon, authenticated;
+revoke update, delete on public.messages from anon, authenticated;
+revoke all on all tables in schema public from anon;
 
 revoke all on function public.start_chat(uuid)     from public, anon;
 revoke all on function public.my_chats()           from public, anon;

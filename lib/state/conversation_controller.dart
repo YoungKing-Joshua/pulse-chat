@@ -143,8 +143,9 @@ class ConversationController extends ChangeNotifier
         final m = messages[i];
         if (m.senderId != _me) continue;
         if (m.status == ReceiptStatus.sending ||
-            m.status == ReceiptStatus.failed)
+            m.status == ReceiptStatus.failed) {
           continue;
+        }
         messages[i] = m.copyWith(status: receipts[m.id] ?? ReceiptStatus.sent);
       }
       error = null;
@@ -163,7 +164,9 @@ class ConversationController extends ChangeNotifier
       // Echo of our own optimistic message.
       if (messages[i].status == ReceiptStatus.sending ||
           messages[i].status == ReceiptStatus.failed) {
-        messages[i] = messages[i].copyWith(status: ReceiptStatus.sent);
+        // Adopt the server's timestamp so ordering matches across devices.
+        messages[i] = m.copyWith(status: ReceiptStatus.sent);
+        messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
       }
     } else {
       messages.add(
