@@ -18,7 +18,23 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Pulse is a realtime chat app with groups, read receipts and typing indicators, built with Flutter and Supabase. Try the live demo.">
+  <meta name="theme-color" content="#4F46E5">
+
+  <!-- Share preview (Open Graph / Twitter). Absolute URLs are required by crawlers. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Pulse">
+  <meta property="og:title" content="Pulse: realtime chat">
+  <meta property="og:description" content="Groups, read receipts and typing indicators. Built with Flutter and Supabase. Open the live demo, no sign-up needed.">
+  <meta property="og:url" content="https://youngking-joshua.github.io/pulse-chat/">
+  <meta property="og:image" content="https://youngking-joshua.github.io/pulse-chat/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Pulse chat app on two phones, one in light and one in dark theme">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Pulse: realtime chat">
+  <meta name="twitter:description" content="Groups, read receipts and typing indicators. Built with Flutter and Supabase.">
+  <meta name="twitter:image" content="https://youngking-joshua.github.io/pulse-chat/og-image.png">
 
   <!--
     Uncomment the tag below to lay the app out underneath the parts of the
@@ -35,16 +51,37 @@
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="pulse">
-  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <meta name="apple-mobile-web-app-title" content="Pulse">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="icon" type="image/png" href="favicon.png">
 
-  <title>pulse</title>
+  <title>Pulse</title>
+
+  <!-- Splash shown until Flutter paints its first frame. -->
+  <style>
+    html, body { margin: 0; height: 100%; }
+    #splash { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+      background: #4F46E5; z-index: 10; transition: opacity .25s ease; }
+    #splash.done { opacity: 0; pointer-events: none; }
+    #splash svg { width: 168px; height: 168px; animation: pulse 1.4s ease-in-out infinite; }
+    @keyframes pulse { 0%,100% { transform: scale(1); opacity: .95 } 50% { transform: scale(1.08); opacity: 1 } }
+    @media (prefers-reduced-motion: reduce) { #splash svg { animation: none } }
+  </style>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <div id="splash" role="status" aria-label="Loading Pulse">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M11 21h-1l1-7H7.5c-.58 0-.57-.32-.38-.66.19-.34.05-.08.07-.12C8.48 10.94 10.42 7.54 13 3h1l-1 7h3.5c.49 0 .56.33.47.51l-.07.15C12.96 17.55 11 21 11 21z"/></svg>
+  </div>
+  <script>
+    window.addEventListener("flutter-first-frame", function () {
+      var s = document.getElementById("splash");
+      if (s) { s.classList.add("done"); setTimeout(function () { s.remove(); }, 400); }
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader
