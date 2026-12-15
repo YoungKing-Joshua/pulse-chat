@@ -1,4 +1,4 @@
-enum ReceiptStatus { sending, sent, delivered, read }
+enum ReceiptStatus { sending, failed, sent, delivered, read }
 
 class Profile {
   Profile({required this.id, required this.name, required this.isGuest});
