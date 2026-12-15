@@ -32,7 +32,7 @@ class PulseColors extends ThemeExtension<PulseColors> {
     receivedText: Color(0xFF111827),
     muted: Color(0xFF6B7280),
     online: Color(0xFF22C55E),
-    tickRead: Color(0xFFC7D2FE),
+    tickRead: Color(0xFF7DD3FC),
   );
 
   static const dark = PulseColors(
@@ -43,7 +43,7 @@ class PulseColors extends ThemeExtension<PulseColors> {
     receivedText: Color(0xFFE5E7EB),
     muted: Color(0xFF9CA3AF),
     online: Color(0xFF22C55E),
-    tickRead: Color(0xFFC7D2FE),
+    tickRead: Color(0xFF7DD3FC),
   );
 
   @override

@@ -89,7 +89,7 @@ class _Ticks extends StatelessWidget {
       case ReceiptStatus.delivered:
         return const Icon(Icons.done_all, size: 14, color: Colors.white70);
       case ReceiptStatus.read:
-        return Icon(Icons.done_all, size: 14, color: c.tickRead == Colors.transparent ? null : Colors.lightBlueAccent.shade100);
+        return Icon(Icons.done_all, size: 14, color: c.tickRead);
       case ReceiptStatus.failed:
         return const SizedBox.shrink();
     }
