@@ -5,3 +5,4 @@
 | 3 Demo mode | done | ChatBackend/AuthGateway interfaces; SupabaseChatBackend and in-memory DemoChatBackend (bots: Pulse Bot, Ava Chen, Marcus Lee with receipts, typing, presence). Auto-selected when env.dart has placeholders; "Demo" badge on login and chat list. |
 | 4 Core tests | done | 14 tests: ordering/dedup, offline retry (auto + tap, no duplicates), unread counts, list search, theme persistence, pagination logic. |
 | 5 Polish | done | Tokens (spacing/radii/44px tap size), AA contrast fixes + contrast tests (accentText, darker muted), semantics labels (bubbles, chat tiles, send, typing), day separators, Enter-to-send, error banners with Retry, 760px content cap on web. |
+| 6 History pagination | done | Pages of 50 via before-cursor on both backends; scroll-near-top loads older, spinner at top, dedup + ordering kept. Controller + widget tests (120-message demo chat). |
