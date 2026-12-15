@@ -1,44 +1,35 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../services/chat_backend.dart';
 
 class AuthController extends ChangeNotifier {
-  AuthController(this._auth) {
-    _sub = _auth.onAuthStateChange.listen((_) => notifyListeners());
+  AuthController(this._gateway) {
+    _sub = _gateway.changes.listen((_) => notifyListeners());
   }
 
-  final GoTrueClient _auth;
-  late final StreamSubscription<AuthState> _sub;
+  final AuthGateway _gateway;
+  late final StreamSubscription<void> _sub;
 
   bool busy = false;
   String? error;
 
-  User? get user => _auth.currentUser;
-  bool get signedIn => _auth.currentSession != null;
-  bool get isGuest => user?.isAnonymous ?? false;
+  bool get signedIn => _gateway.signedIn;
+  bool get isGuest => _gateway.isGuest;
+  String? get email => _gateway.email;
 
-  Future<void> signInGuest() => _run(() => _auth.signInAnonymously());
-
-  Future<void> signIn(String email, String password) => _run(
-    () => _auth.signInWithPassword(email: email.trim(), password: password),
-  );
-
+  Future<void> signInGuest() => _run(_gateway.signInGuest);
+  Future<void> signIn(String email, String password) =>
+      _run(() => _gateway.signIn(email, password));
   Future<void> signUp(String name, String email, String password) =>
-      _run(() async {
-        final res = await _auth.signUp(
-          email: email.trim(),
-          password: password,
-          data: {'display_name': name.trim()},
-        );
-        if (res.session == null) {
-          throw const AuthException(
-            'Check your inbox to confirm your email, then sign in.',
-          );
-        }
-      });
+      _run(() => _gateway.signUp(name, email, password));
+  Future<void> signOut() => _gateway.signOut();
 
-  Future<void> signOut() => _auth.signOut();
+  void clearError() {
+    error = null;
+    notifyListeners();
+  }
 
   Future<void> _run(Future<void> Function() action) async {
     busy = true;
@@ -46,7 +37,7 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
     try {
       await action();
-    } on AuthException catch (e) {
+    } on AuthFailure catch (e) {
       error = e.message;
     } catch (_) {
       error = 'Something went wrong. Check your connection and try again.';

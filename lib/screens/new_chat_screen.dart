@@ -35,7 +35,7 @@ class _NewChatScreenState extends State<NewChatScreen> {
 
   Future<void> _load() async {
     try {
-      final r = await AppScope.of(context).service.searchProfiles(_query);
+      final r = await AppScope.of(context).backend.searchProfiles(_query);
       if (!mounted) return;
       setState(() {
         _people = r;

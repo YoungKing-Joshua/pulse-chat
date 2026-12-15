@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../theme/app_theme.dart';
+import '../widgets/demo_badge.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -83,6 +84,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             style: Theme.of(context).textTheme.displaySmall
                                 ?.copyWith(fontWeight: FontWeight.w800),
                           ),
+                          if (scope.backend.isDemo) ...[
+                            const SizedBox(height: 8),
+                            const Align(
+                              alignment: Alignment.centerLeft,
+                              child: DemoBadge(),
+                            ),
+                          ],
                           const SizedBox(height: 6),
                           Text(
                             _signUp ? 'Create your account' : 'Welcome back',
@@ -147,7 +155,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           TextButton(
                             onPressed: () => setState(() {
                               _signUp = !_signUp;
-                              auth.error = null;
+                              auth.clearError();
                             }),
                             child: Text(
                               _signUp

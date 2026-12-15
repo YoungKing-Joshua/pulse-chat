@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import 'services/chat_service.dart';
+import 'services/chat_backend.dart';
 import 'state/auth_controller.dart';
 import 'state/theme_controller.dart';
 
@@ -10,13 +10,13 @@ class AppScope extends InheritedWidget {
     super.key,
     required this.theme,
     required this.auth,
-    required this.service,
+    required this.backend,
     required super.child,
   });
 
   final ThemeController theme;
   final AuthController auth;
-  final ChatService service;
+  final ChatBackend backend;
 
   static AppScope of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppScope>()!;

@@ -1,22 +1,34 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/models.dart';
-import '../services/chat_service.dart';
+import '../services/chat_backend.dart';
 
 /// One open conversation: messages, receipts, typing and presence.
 class ConversationController extends ChangeNotifier
     with WidgetsBindingObserver {
-  ConversationController(this._service, this.conversationId, this.other) {
+  ConversationController(this._backend, this.conversationId, this.other) {
     WidgetsBinding.instance.addObserver(this);
-    _connect();
+    _live = _backend.openConversation(
+      conversationId,
+      other.id,
+      LiveHandlers(
+        onMessage: _onIncoming,
+        onReceipt: _applyReceipt,
+        onTyping: _onTyping,
+        onPresence: _onPresence,
+        // Every (re)connect: pull anything we missed while offline.
+        onConnected: _sync,
+      ),
+    );
     _sync();
   }
 
-  final ChatService _service;
+  static const pageSize = 50;
+
+  final ChatBackend _backend;
   final String conversationId;
   final Profile other;
 
@@ -24,80 +36,31 @@ class ConversationController extends ChangeNotifier
   bool loading = true;
   bool otherOnline = false;
   bool otherTyping = false;
+  bool loadingOlder = false;
+  bool hasOlder = true;
   String? error;
 
-  RealtimeChannel? _db;
-  RealtimeChannel? _live; // broadcast (typing) + presence (online)
+  LiveConversation? _live;
   Timer? _typingOff;
   DateTime _lastTypingSent = DateTime.fromMillisecondsSinceEpoch(0);
   bool _disposed = false;
   bool _visible = true;
 
-  String get _me => _service.myId;
+  String get _me => _backend.myId;
 
-  void _connect() {
-    _db = _service.client
-        .channel('conv-db-$conversationId')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.insert,
-          schema: 'public',
-          table: 'messages',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'conversation_id',
-            value: conversationId,
-          ),
-          callback: (p) => _onIncoming(Message.fromMap(p.newRecord)),
-        )
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'receipts',
-          callback: (p) {
-            final r = p.newRecord;
-            if (r.isEmpty || r['user_id'] != other.id) return;
-            _applyReceipt(
-              r['message_id'] as String,
-              r['status'] == 'read'
-                  ? ReceiptStatus.read
-                  : ReceiptStatus.delivered,
-            );
-          },
-        )
-        .subscribe((status, _) {
-          // Every (re)connect: pull anything we missed while offline.
-          if (status == RealtimeSubscribeStatus.subscribed) _sync();
-        });
+  bool _isPending(Message m) =>
+      m.status == ReceiptStatus.sending || m.status == ReceiptStatus.failed;
 
-    _live =
-        _service.client.channel(
-            'conv-live-$conversationId',
-            opts: RealtimeChannelConfig(key: _me),
-          )
-          ..onBroadcast(event: 'typing', callback: _onTyping)
-          ..onPresenceSync((_) => _updatePresence())
-          ..subscribe((status, _) {
-            if (status == RealtimeSubscribeStatus.subscribed) {
-              _live?.track({'at': DateTime.now().toIso8601String()});
-            }
-          });
+  void _sort() => messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+  void _onPresence(bool online) {
+    if (online == otherOnline) return;
+    otherOnline = online;
+    if (!online) otherTyping = false;
+    _notify();
   }
 
-  void _updatePresence() {
-    final online =
-        _live?.presenceState().any((s) => s.key == other.id) ?? false;
-    if (online != otherOnline) {
-      otherOnline = online;
-      if (!online) otherTyping = false;
-      _notify();
-    }
-  }
-
-  void _onTyping(Map<String, dynamic> payload) {
-    final inner = payload['payload'];
-    final from =
-        (inner is Map ? inner['user_id'] : payload['user_id']) as String?;
-    if (from != other.id) return;
+  void _onTyping() {
     otherTyping = true;
     _notify();
     _typingOff?.cancel();
@@ -112,13 +75,17 @@ class ConversationController extends ChangeNotifier
     final now = DateTime.now();
     if (now.difference(_lastTypingSent) < const Duration(seconds: 2)) return;
     _lastTypingSent = now;
-    _live?.sendBroadcastMessage(event: 'typing', payload: {'user_id': _me});
+    _live?.sendTyping();
   }
 
   /// Load (or reload after reconnect) the latest page and merge it in.
   Future<void> _sync() async {
     try {
-      final server = await _service.fetchMessages(conversationId);
+      final server = await _backend.fetchMessages(
+        conversationId,
+        limit: pageSize,
+      );
+      if (loading) hasOlder = server.length >= pageSize;
       final byId = {for (final m in messages) m.id: m};
       for (final m in server) {
         final existing = byId[m.id];
@@ -126,28 +93,9 @@ class ConversationController extends ChangeNotifier
       }
       messages
         ..clear()
-        ..addAll(byId.values)
-        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-
-      final mine = messages
-          .where(
-            (m) =>
-                m.senderId == _me &&
-                m.status != ReceiptStatus.sending &&
-                m.status != ReceiptStatus.failed,
-          )
-          .map((m) => m.id)
-          .toList();
-      final receipts = await _service.fetchReceipts(mine, other.id);
-      for (var i = 0; i < messages.length; i++) {
-        final m = messages[i];
-        if (m.senderId != _me) continue;
-        if (m.status == ReceiptStatus.sending ||
-            m.status == ReceiptStatus.failed) {
-          continue;
-        }
-        messages[i] = m.copyWith(status: receipts[m.id] ?? ReceiptStatus.sent);
-      }
+        ..addAll(byId.values);
+      _sort();
+      await _refreshReceipts();
       error = null;
       _markRead();
       await _retryFailed();
@@ -158,21 +106,58 @@ class ConversationController extends ChangeNotifier
     _notify();
   }
 
+  Future<void> _refreshReceipts() async {
+    final mine = messages
+        .where((m) => m.senderId == _me && !_isPending(m))
+        .map((m) => m.id)
+        .toList();
+    final receipts = await _backend.fetchReceipts(mine, other.id);
+    for (var i = 0; i < messages.length; i++) {
+      final m = messages[i];
+      if (m.senderId != _me || _isPending(m)) continue;
+      messages[i] = m.copyWith(status: receipts[m.id] ?? ReceiptStatus.sent);
+    }
+  }
+
+  /// Fetch the page of history older than what we have.
+  Future<void> loadOlder() async {
+    if (loadingOlder || !hasOlder || loading || messages.isEmpty) return;
+    final firstServer = messages.where((m) => !_isPending(m));
+    if (firstServer.isEmpty) return;
+    loadingOlder = true;
+    _notify();
+    try {
+      final older = await _backend.fetchMessages(
+        conversationId,
+        limit: pageSize,
+        before: firstServer.first.createdAt,
+      );
+      hasOlder = older.length >= pageSize;
+      final known = {for (final m in messages) m.id};
+      messages.addAll(older.where((m) => !known.contains(m.id)));
+      _sort();
+      await _refreshReceipts();
+    } catch (_) {
+      error = 'Couldn’t load older messages.';
+    }
+    loadingOlder = false;
+    _notify();
+  }
+
   void _onIncoming(Message m) {
     final i = messages.indexWhere((x) => x.id == m.id);
     if (i >= 0) {
-      // Echo of our own optimistic message.
-      if (messages[i].status == ReceiptStatus.sending ||
-          messages[i].status == ReceiptStatus.failed) {
-        // Adopt the server's timestamp so ordering matches across devices.
+      // Echo of our own optimistic message: adopt the server timestamp so
+      // ordering matches across devices.
+      if (_isPending(messages[i])) {
         messages[i] = m.copyWith(status: ReceiptStatus.sent);
-        messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        _sort();
       }
     } else {
       messages.add(
         m.senderId == _me ? m.copyWith(status: ReceiptStatus.sent) : m,
       );
-      messages.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      _sort();
       if (m.senderId != _me) {
         otherTyping = false;
         _markRead();
@@ -205,28 +190,24 @@ class ConversationController extends ChangeNotifier
   }
 
   Future<void> _push(Message m) async {
+    const pending = {ReceiptStatus.sending, ReceiptStatus.failed};
     try {
-      await _service.sendMessage(m);
+      await _backend.sendMessage(m);
+      _setStatus(m.id, ReceiptStatus.sent, onlyFrom: pending);
+    } catch (e) {
+      // Postgres 23505 = already inserted (retry after a lost response).
+      final dup = e.toString().contains('23505');
       _setStatus(
         m.id,
-        ReceiptStatus.sent,
-        onlyFrom: {ReceiptStatus.sending, ReceiptStatus.failed},
+        dup ? ReceiptStatus.sent : ReceiptStatus.failed,
+        onlyFrom: pending,
       );
-    } on PostgrestException catch (e) {
-      // 23505 = already inserted (retry after a lost response) → treat as sent.
-      _setStatus(
-        m.id,
-        e.code == '23505' ? ReceiptStatus.sent : ReceiptStatus.failed,
-        onlyFrom: {ReceiptStatus.sending, ReceiptStatus.failed},
-      );
-    } catch (_) {
-      _setStatus(m.id, ReceiptStatus.failed, onlyFrom: {ReceiptStatus.sending});
     }
   }
 
   Future<void> retry(String id) async {
     final i = messages.indexWhere((m) => m.id == id);
-    if (i < 0) return;
+    if (i < 0 || messages[i].status != ReceiptStatus.failed) return;
     _setStatus(id, ReceiptStatus.sending, onlyFrom: {ReceiptStatus.failed});
     await _push(messages[i]);
   }
@@ -251,7 +232,7 @@ class ConversationController extends ChangeNotifier
 
   void _markRead() {
     if (!_visible) return;
-    _service.markRead(conversationId).catchError((_) {});
+    _backend.markRead(conversationId).catchError((_) {});
   }
 
   @override
@@ -269,8 +250,7 @@ class ConversationController extends ChangeNotifier
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _typingOff?.cancel();
-    if (_db != null) _service.client.removeChannel(_db!);
-    if (_live != null) _service.client.removeChannel(_live!);
+    _live?.close();
     super.dispose();
   }
 }

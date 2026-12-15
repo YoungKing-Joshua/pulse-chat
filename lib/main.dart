@@ -5,8 +5,9 @@ import 'app_scope.dart';
 import 'config/env.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
-import 'screens/setup_screen.dart';
-import 'services/chat_service.dart';
+import 'services/chat_backend.dart';
+import 'services/demo_backend.dart';
+import 'services/supabase_chat_backend.dart';
 import 'state/auth_controller.dart';
 import 'state/theme_controller.dart';
 import 'theme/app_theme.dart';
@@ -15,8 +16,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final theme = await ThemeController.load();
 
+  // Placeholder keys → run on the in-memory demo backend automatically.
   if (!Env.isConfigured) {
-    runApp(PulseApp(theme: theme));
+    runApp(
+      PulseApp(
+        theme: theme,
+        auth: AuthController(DemoAuthGateway()),
+        backend: DemoChatBackend(),
+      ),
+    );
     return;
   }
 
@@ -25,45 +33,40 @@ Future<void> main() async {
   runApp(
     PulseApp(
       theme: theme,
-      auth: AuthController(client.auth),
-      service: ChatService(client),
+      auth: AuthController(SupabaseAuthGateway(client.auth)),
+      backend: SupabaseChatBackend(client),
     ),
   );
 }
 
 class PulseApp extends StatelessWidget {
-  const PulseApp({super.key, required this.theme, this.auth, this.service});
+  const PulseApp({
+    super.key,
+    required this.theme,
+    required this.auth,
+    required this.backend,
+  });
   final ThemeController theme;
-  final AuthController? auth;
-  final ChatService? service;
+  final AuthController auth;
+  final ChatBackend backend;
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([theme, ?auth]),
-      builder: (context, _) {
-        final Widget home;
-        if (auth == null) {
-          home = const SetupScreen();
-        } else {
-          home = auth!.signedIn ? const HomeScreen() : const LoginScreen();
-        }
-        final app = MaterialApp(
+    return AppScope(
+      theme: theme,
+      auth: auth,
+      backend: backend,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([theme, auth]),
+        builder: (context, _) => MaterialApp(
           title: 'Pulse',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: theme.mode,
-          home: home,
-        );
-        if (auth == null) return app;
-        return AppScope(
-          theme: theme,
-          auth: auth!,
-          service: service!,
-          child: app,
-        );
-      },
+          home: auth.signedIn ? const HomeScreen() : const LoginScreen(),
+        ),
+      ),
     );
   }
 }

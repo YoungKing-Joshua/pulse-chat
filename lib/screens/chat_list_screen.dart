@@ -5,6 +5,7 @@ import '../models/models.dart';
 import '../state/chat_list_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/avatar.dart';
+import '../widgets/demo_badge.dart';
 import '../widgets/time_format.dart';
 import 'conversation_screen.dart';
 import 'new_chat_screen.dart';
@@ -18,7 +19,7 @@ class ChatListScreen extends StatelessWidget {
       context,
     ).push<Profile>(MaterialPageRoute(builder: (_) => const NewChatScreen()));
     if (profile == null || !context.mounted) return;
-    final service = AppScope.of(context).service;
+    final service = AppScope.of(context).backend;
     try {
       final id = await service.startChat(profile.id);
       if (!context.mounted) return;
@@ -52,7 +53,15 @@ class ChatListScreen extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Chats'),
+        title: Row(
+          children: [
+            const Text('Chats'),
+            if (scope.backend.isDemo) ...[
+              const SizedBox(width: 10),
+              const DemoBadge(),
+            ],
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Toggle theme',
@@ -133,7 +142,7 @@ class ChatListScreen extends StatelessWidget {
         itemCount: items.length,
         itemBuilder: (context, i) => _ChatTile(
           chat: items[i],
-          myId: AppScope.of(context).service.myId,
+          myId: AppScope.of(context).backend.myId,
           onTap: () => _open(
             context,
             items[i].conversationId,

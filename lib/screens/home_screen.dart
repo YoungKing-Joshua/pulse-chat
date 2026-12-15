@@ -20,7 +20,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _chats ??= ChatListController(AppScope.of(context).service);
+    _chats ??= ChatListController(AppScope.of(context).backend);
   }
 
   @override
@@ -81,7 +81,7 @@ class _SettingsTab extends StatelessWidget {
     final scope = AppScope.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final auth = scope.auth;
-    final name = auth.isGuest ? 'Guest' : (auth.user?.email ?? 'You');
+    final name = auth.isGuest ? 'Guest' : (auth.email ?? 'You');
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(20),

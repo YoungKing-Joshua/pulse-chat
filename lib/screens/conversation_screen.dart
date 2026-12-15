@@ -28,7 +28,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _c ??= ConversationController(
-      AppScope.of(context).service,
+      AppScope.of(context).backend,
       widget.conversationId,
       widget.other,
     );
@@ -43,7 +43,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   Widget build(BuildContext context) {
     final c = _c!;
-    final me = AppScope.of(context).service.myId;
+    final me = AppScope.of(context).backend.myId;
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) {
